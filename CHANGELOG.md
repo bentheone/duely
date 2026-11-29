@@ -5,7 +5,17 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
-## 1.2.0
+## 1.3.0
+- Notifications open the right screen, also when the app was closed: "Add" on "New assignment
+  from …?" opens Quick add for that course, "Log today's lecture" opens the lecture for that class
+- "No" / "Later" (and the new "Missed it" / "Cancelled" on lecture reminders) work with the app
+  closed and clear the notification
+- Lectures: classes to log are tappable rows; swipe one to mark it missed or cancelled
+- Attendance history per course (Lectures → Attendance, or a course's page): past classes count
+  as attended unless marked missed or cancelled; tap a class to change it
+- Settings → Find calendar events: checks the Duely and class calendars for new exams, study time,
+  deadlines and classes, and asks what each one is before adding it
+
 - Exams live under Assignments behind a header switch (Assignments | Exams)
 - Communities tab (replaces Exams) with a Communities | Colleagues switch; Colleagues lists people
   you share a community with

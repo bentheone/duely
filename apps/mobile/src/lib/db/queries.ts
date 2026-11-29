@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import type {
+  Attendance,
   Assignment,
   ClassSession,
   Course,
@@ -121,6 +122,11 @@ export function useMissedChecks(): MissedCheckLog[] {
   return useRows<MissedCheckLog>(db.select().from(s.missedChecks).where(isNull(s.missedChecks.deletedAt)));
 }
 
+export function useAttendance(): Attendance[] {
+  const db = getDb();
+  return useRows<Attendance>(db.select().from(s.attendance).where(isNull(s.attendance.deletedAt)));
+}
+
 export function useFileCache(): Map<string, { localUri: string; safUri: string | null }> {
   const db = getDb();
   const rows = useRows<{ attachmentId: string; localUri: string; safUri: string | null }>(db.select().from(s.fileCache));
@@ -142,5 +148,6 @@ export function snapshot() {
     missedChecks: db.select().from(s.missedChecks).where(isNull(s.missedChecks.deletedAt)).all() as unknown as MissedCheckLog[],
     files: db.select().from(s.files).where(isNull(s.files.deletedAt)).all() as unknown as FileAttachment[],
     lectures: db.select().from(s.lectures).where(isNull(s.lectures.deletedAt)).all() as unknown as Lecture[],
+    attendance: db.select().from(s.attendance).where(isNull(s.attendance.deletedAt)).all() as unknown as Attendance[],
   };
 }

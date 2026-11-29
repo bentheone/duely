@@ -280,6 +280,73 @@ describe('google sync (mocked googleapis)', () => {
     expect(ses.record.googleEventId).toBeTruthy();
   });
 
+  test('calendar scan finds exams / study time, decisions file them and stop asking', async () => {
+    const t = await ctx.signIn('scan1');
+    const auth = { Authorization: `Bearer ${t.accessToken}` };
+    const g = ctx.google;
+    const day = 86400000;
+    const now = Date.now();
+    g.calendars.push({ id: 'tt-scan@x', summary: 'Class timetable', primary: false });
+    await ctx.http().put('/integrations/google/calendars').set(auth).send({ timetableCalendarIds: ['tt-scan@x'], busyCalendarIds: [] }).expect(200);
+    const sem = semester();
+    const c = course(uuidv7(), sem.id);
+    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: c }] }).expect(200);
+    g.events.set('tt-scan@x', [
+      { id: 'cls', summary: 'PL/SQL', start: now + day, end: now + day + 3600000, recurringEventId: 'rcls' },
+      { id: 'mid', summary: 'PL/SQL Midterm', location: 'GB6', start: now + 3 * day, end: now + 3 * day + 7200000 },
+    ]);
+    // First scan creates the Duely calendar; then the user adds events there by hand.
+    await ctx.http().post('/integrations/google/scan').set(auth).expect(200);
+    const duelyCal = (await IntegrationAccountModel.findOne({ userId: t.userId }).lean())!.duelyCalendarId!;
+    g.events.set(duelyCal, [
+      { id: 's1', summary: 'Study PL/SQL cursors', start: now + 2 * day, end: now + 2 * day + 3600000, recurringEventId: 'rs' },
+      { id: 's2', summary: 'Study PL/SQL cursors', start: now + 9 * day, end: now + 9 * day + 3600000, recurringEventId: 'rs' },
+      { id: 'mine', summary: 'Duely session', start: now + day, end: now + day + 1, duelySessionId: 'x' },
+      { id: 'lab', summary: 'PL/SQL lab', start: now + 4 * day, end: now + 4 * day + 3600000 },
+    ]);
+
+    const r = await ctx.http().post('/integrations/google/scan').set(auth).expect(200);
+    const byKey = Object.fromEntries(r.body.items.map((i: { key: string }) => [i.key, i]));
+    expect(Object.keys(byKey).sort()).toEqual(['lab', 'mid', 'rs']);
+    expect(byKey.mid).toMatchObject({ guess: 'exam', examType: 'midterm', courseId: c.id, fromDuelyCalendar: false, location: 'GB6' });
+    expect(byKey.rs.guess).toBe('study');
+    expect(byKey.rs.occurrences.map((o: { eventId: string }) => o.eventId)).toEqual(['s1', 's2']);
+    expect(byKey.lab).toMatchObject({ guess: 'class', courseId: c.id, fromDuelyCalendar: true });
+
+    await ctx
+      .http()
+      .put('/integrations/google/scan/decisions')
+      .set(auth)
+      .send({ decisions: [{ key: 'mid', as: 'exam', courseId: c.id }, { key: 'rs', as: 'study' }, { key: 'lab', as: 'class', courseId: c.id }] })
+      .expect(200);
+    expect((await ctx.http().post('/integrations/google/scan').set(auth).expect(200)).body.items).toEqual([]);
+
+    // The midterm is no longer a class; the hand-added lab now is.
+    await ctx.http().post('/integrations/google/sync').set(auth).send({}).expect(200);
+    const pull = await ctx.http().get('/sync/pull?since=0&tables=classSessions').set(auth).expect(200);
+    const live = pull.body.changes.filter((ch: { record: { deletedAt: number | null } }) => !ch.record.deletedAt).map((ch: { record: { googleEventId: string } }) => ch.record.googleEventId).sort();
+    expect(live).toEqual(['cls', 'lab']);
+  });
+
+  test('attendance marks sync; sessions imported from other calendars are left alone', async () => {
+    const t = await ctx.signIn('att1');
+    const auth = { Authorization: `Bearer ${t.accessToken}` };
+    const mark = { ...base(uuidv7()), courseId: uuidv7(), classSessionId: uuidv7(), status: 'missed', at: Date.now() - 86400000 };
+    const ext = { ...base(uuidv7()), kind: 'study', title: 'Group study', start: Date.now() + 86400000, end: Date.now() + 90000000, status: 'confirmed', googleEventId: 'other-ev', sourceCalendarId: 'tt@x' };
+    const res = await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'attendance', record: mark }, { table: 'sessions', record: ext }] }).expect(200);
+    expect(res.body.accepted).toEqual([mark.id, ext.id]);
+    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'attendance', record: { ...mark, status: 'late' } }] }).expect(200)
+      .then((r) => expect(r.body.rejected).toHaveLength(1));
+    const before = ctx.google.calls.length;
+    await ctx.http().post('/integrations/google/sync').set(auth).send({ force: true }).expect(200);
+    expect(ctx.google.calls.slice(before).some((c) => c.includes('other-ev') || c.includes('Group study'))).toBe(false);
+    // Old app versions (no ?tables=) never receive the new table.
+    const legacy = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
+    expect(legacy.body.changes.some((ch: { table: string }) => ch.table === 'attendance')).toBe(false);
+    const pull = await ctx.http().get('/sync/pull?since=0&tables=attendance,sessions').set(auth).expect(200);
+    expect(pull.body.changes.find((ch: { table: string }) => ch.table === 'attendance').record.status).toBe('missed');
+  });
+
   test('finished courses are not pushed to Tasks', async () => {
     const t = await ctx.signIn('g2');
     const auth = { Authorization: `Bearer ${t.accessToken}` };

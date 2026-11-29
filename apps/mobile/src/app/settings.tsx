@@ -89,6 +89,7 @@ export default function Settings() {
         <FieldRow label="Calendar & Tasks" value={googleConnected ? 'Connected' : 'Not connected'} />
         <FieldRow label="Class timetable" value="Choose" onPress={() => router.push('/settings-calendars')} />
         <FieldRow label="Unmatched classes" value="Review" onPress={() => router.push('/which-course')} />
+        <FieldRow label="Find calendar events" value="Check" onPress={() => router.push('/calendar-scan')} />
         <FieldRow
           label="Sync now"
           value={lastSyncedAt ? `Last ${formatHHMM(lastSyncedAt, tz)}` : 'Never'}

@@ -37,6 +37,9 @@ const SAVE_DELAY = 600;
 function startLecture(courseId?: string, classSessionId?: string): string | null {
   const snap = snapshot();
   const now = Date.now();
+  // Opened twice from the same reminder: keep writing in the lecture already started.
+  const existing = classSessionId ? snap.lectures.find((l) => l.classSessionId === classSessionId) : undefined;
+  if (existing) return existing.id;
   const cs =
     (classSessionId ? snap.classSessions.find((x) => x.id === classSessionId) : undefined) ??
     (!courseId ? snap.classSessions.filter((x) => x.start <= now + 15 * 60_000 && x.end >= now - 3 * 3600_000).sort((a, b) => b.start - a.start)[0] : undefined);

@@ -1,7 +1,8 @@
 import { DEFAULT_SETTINGS, NOTIFICATION_HORIZON_DAYS, EXAM_TYPE_LABELS, type UserSettings } from './constants';
 import { isAssignmentOpen } from './progress';
 import { DAY, MINUTE, formatHHMM, parseIsoDuration, zonedDayAt } from './time';
-import type { Assignment, ClassSession, Course, Exam, Lecture, MissedCheckLog, Session } from './types';
+import { notAttendedClassIds } from './attendance';
+import type { Assignment, Attendance, ClassSession, Course, Exam, Lecture, MissedCheckLog, Session } from './types';
 
 export type NotificationKind = 'due' | 'exam' | 'session' | 'classEnd' | 'lectureLog' | 'lectureRecap';
 
@@ -28,6 +29,8 @@ export interface PlanInput {
   lectures?: Pick<Lecture, 'id' | 'courseId' | 'classSessionId' | 'at' | 'title' | 'topics' | 'deletedAt'>[];
   /** Class-end prompts already answered (by classSessionId). */
   answeredClassSessionIds?: Set<string>;
+  /** Classes marked missed/cancelled: no "log the lecture" or "new assignment?" prompt for them. */
+  attendance?: Pick<Attendance, 'id' | 'classSessionId' | 'courseId' | 'status' | 'at' | 'updatedAt' | 'deletedAt'>[];
 }
 
 /** Times for one assignment's due reminders (§8.2). */
@@ -121,9 +124,10 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
     });
   }
 
+  const skipped = notAttendedClassIds(input.attendance ?? []);
   if (settings.missedCheck.afterClass) {
     for (const cs of input.classSessions) {
-      if (cs.deletedAt || input.answeredClassSessionIds?.has(cs.id)) continue;
+      if (cs.deletedAt || input.answeredClassSessionIds?.has(cs.id) || skipped.has(cs.id)) continue;
       const c = active.get(cs.courseId);
       if (!c) continue;
       push({
@@ -136,12 +140,12 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
       });
     }
   }
-  planLectureReminders(input, active, push);
+  planLectureReminders(input, active, skipped, push);
   return out.sort((a, b) => a.at - b.at);
 }
 
 /** "Log the lecture" after class (unless logged) and "Recap last lecture" before the next class. */
-function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>, push: (n: PlannedNotification) => void) {
+function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>, skipped: Set<string>, push: (n: PlannedNotification) => void) {
   const prefs = input.settings.lectures ?? DEFAULT_SETTINGS.lectures;
   const lectures = (input.lectures ?? []).filter((l) => !l.deletedAt);
   const logged = new Set(lectures.map((l) => l.classSessionId).filter(Boolean));
@@ -149,14 +153,14 @@ function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>,
     if (cs.deletedAt) continue;
     const c = active.get(cs.courseId);
     if (!c) continue;
-    if (prefs.logReminder && !logged.has(cs.id)) {
+    if (prefs.logReminder && !logged.has(cs.id) && !skipped.has(cs.id)) {
       push({
         id: `lecturelog-${cs.id}`,
         at: cs.end + 15 * MINUTE,
         kind: 'lectureLog',
         title: `Log today’s ${c.shortName} lecture`,
         body: 'Main topics, notes, photos — a minute now saves an hour later.',
-        data: { url: `duely://lecture/new?courseId=${c.id}&classSessionId=${cs.id}` },
+        data: { url: `duely://lecture/new?courseId=${c.id}&classSessionId=${cs.id}`, courseId: c.id, classSessionId: cs.id, classStart: String(cs.start ?? cs.end) },
       });
     }
     if (prefs.recapReminder && cs.start != null) {

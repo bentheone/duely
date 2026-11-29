@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { AppState, Platform, StatusBar as RNStatusBar } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, router, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Crypto from 'expo-crypto';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,6 +23,8 @@ import { onSynced, startSyncTriggers } from '@/lib/sync/engine';
 import { autoSaveCommunityPosts } from '@/lib/communityAutoSave';
 import { startDerived } from '@/lib/derived';
 import { initNotifications, listenToNotificationResponses } from '@/lib/notifications';
+import { registerNotificationActionTask } from '@/lib/notificationActions';
+import { takePendingRoute, usePendingRoute } from '@/lib/pendingRoute';
 import { DuelyAlarm } from '@/lib/alarms';
 import { installCrashLogging, safely } from '@/lib/crash';
 import { ErrorScreen } from '@/components/ErrorScreen';
@@ -42,6 +44,7 @@ function Inner() {
   useEffect(() => {
     if (!signedIn) return;
     safely('initNotifications', initNotifications);
+    safely('notificationActionTask', () => void registerNotificationActionTask().catch(() => undefined));
     const stops: (() => void)[] = [];
     safely('communityAutoSave', () =>
       stops.push(
@@ -65,6 +68,20 @@ function Inner() {
       alarmSub?.remove();
     };
   }, [signedIn]);
+
+  // A tapped notification opens its screen once navigation is up and the start redirect is done.
+  const onboarded = useApp((s) => s.onboarded);
+  const pending = usePendingRoute((s) => s.href);
+  const navReady = !!useRootNavigationState()?.key;
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!pending || !navReady || !signedIn || !onboarded || pathname === '/' || pathname.startsWith('/onboarding')) return;
+    const t = setTimeout(() => {
+      const href = takePendingRoute();
+      if (href) router.push(href as never);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pending, navReady, signedIn, onboarded, pathname]);
 
   // Light icons on the dark theme. Native screens (react-native-screens) and modal sheets reset the
   // system bar appearance on Android, so set it per screen too and re-apply on resume.

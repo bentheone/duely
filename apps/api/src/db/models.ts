@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Model } from 'mongoose';
-import { DEFAULT_SETTINGS, DEFAULT_TIMEZONE, type SyncTable } from '@duely/shared';
+import { DEFAULT_SETTINGS, DEFAULT_TIMEZONE, type CalendarDecision, type SyncTable } from '@duely/shared';
 
 /**
  * Mongoose models (§5.1). Every document's `_id` is the client-generated UUID v7 string;
@@ -79,6 +79,8 @@ export interface IntegrationAccountDoc {
   driveFolderId?: string | null;
   lastSyncAt?: number | null;
   calendarsConfigured: boolean;
+  /** Answers from "Find events in Google Calendar", by event key (recurring id or event id). */
+  calendarDecisions?: CalendarDecision[];
 }
 export const IntegrationAccountModel = model<IntegrationAccountDoc>(
   'IntegrationAccount',
@@ -97,6 +99,7 @@ export const IntegrationAccountModel = model<IntegrationAccountDoc>(
       driveFolderId: { type: String, default: null },
       lastSyncAt: { type: Number, default: null },
       calendarsConfigured: { type: Boolean, default: false },
+      calendarDecisions: { type: Mixed, default: [] },
     },
     { versionKey: false },
   ),
@@ -291,7 +294,7 @@ export const SessionModel = model(
   'Session',
   syncSchema({
     kind: String, assignmentId: String, examId: String, title: String, start: Number, end: Number,
-    status: String, googleEventId: String,
+    status: String, googleEventId: String, sourceCalendarId: String,
   }),
 );
 export const FileAttachmentModel = model(
@@ -314,6 +317,11 @@ export const LectureModel = model(
   }),
 );
 
+export const AttendanceModel = model(
+  'Attendance',
+  syncSchema({ courseId: String, classSessionId: String, status: String, at: Number }),
+);
+
 export const TABLE_MODELS: Record<SyncTable, Model<Record<string, unknown>>> = {
   semesters: SemesterModel,
   courses: CourseModel,
@@ -325,6 +333,7 @@ export const TABLE_MODELS: Record<SyncTable, Model<Record<string, unknown>>> = {
   files: FileAttachmentModel,
   missedChecks: MissedCheckLogModel,
   lectures: LectureModel,
+  attendance: AttendanceModel,
 };
 
 /** Server-managed link fields that a stale client push must not clear. */

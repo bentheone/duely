@@ -205,6 +205,8 @@ export const SessionSchema = z.object({
   end: ms,
   status: z.enum(['suggested', 'confirmed', 'done', 'skipped']),
   googleEventId: z.string().nullable().optional(),
+  /** Set when the session was imported from a Google calendar other than "Duely": Duely leaves that event alone. */
+  sourceCalendarId: z.string().nullable().optional(),
 });
 
 export const FileAttachmentSchema = z.object({
@@ -252,6 +254,17 @@ export const LectureSchema = z.object({
   recappedAt: ms.nullable().optional(),
 });
 
+/** A class the user marked as missed or cancelled (or attended, overriding a mark). Unmarked past classes count as attended. */
+export const ATTENDANCE_STATUSES = ['attended', 'missed', 'cancelled'] as const;
+export const AttendanceSchema = z.object({
+  ...baseFields,
+  courseId: id,
+  classSessionId: id,
+  status: z.enum(ATTENDANCE_STATUSES),
+  /** Class start, so history survives if the class session is gone. */
+  at: ms,
+});
+
 export const TABLE_SCHEMAS = {
   semesters: SemesterSchema,
   courses: CourseSchema,
@@ -263,6 +276,7 @@ export const TABLE_SCHEMAS = {
   files: FileAttachmentSchema,
   missedChecks: MissedCheckLogSchema,
   lectures: LectureSchema,
+  attendance: AttendanceSchema,
 } satisfies Record<SyncTable, z.ZodObject>;
 
 /** Schema the server accepts on push: userId/rev are assigned by the server. */

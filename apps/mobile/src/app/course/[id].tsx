@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Plus, RefreshCw, X } from 'lucide-react-native';
+import { ChevronRight, Plus, RefreshCw, X } from 'lucide-react-native';
 import { COURSE_PALETTE, WEEKDAY_SHORT, formatHHMM, parseHHMM, zonedDayAt, type ClassSlot } from '@duely/shared';
 import { Chip, FieldRow, Gap, IconButton, Input, PillButton, Screen, Segmented, Sheet, SmallButton, T } from '@/components/ui';
 import { pickTime } from '@/components/pickers';
@@ -83,6 +83,18 @@ export default function CourseEdit() {
   return (
     <Screen back footer={<PillButton title="Save" onPress={saveCourse} disabled={!shortName.trim()} />}>
       <T v="display">{isNew ? 'New course' : existing?.shortName}</T>
+      {!isNew ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push(`/attendance/${id}`)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' }}
+        >
+          <T v="meta" tone="muted">
+            Attendance history
+          </T>
+          <ChevronRight size={16} color={c.faint} />
+        </Pressable>
+      ) : null}
       <Gap h={24} />
       <View style={{ gap: 12 }}>
         <Input placeholder="Short name (e.g. PL/SQL)" value={shortName} onChangeText={setShortName} maxLength={24} accessibilityLabel="Short name" big />

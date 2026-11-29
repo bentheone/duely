@@ -2,8 +2,10 @@ import {
   COURSE_PALETTE,
   DAY,
   OWNER_SEED,
+  attendanceMarks,
   defaultMatchRules,
   type Assignment,
+  type AttendanceStatus,
   type Course,
   type Exam,
   type Lecture,
@@ -174,6 +176,15 @@ export function toggleSubtask(s: Subtask) {
 
 export function logMissed(courseId: string, answer: 'added' | 'none' | 'later', classSessionId?: string | null) {
   save('missedChecks', { courseId, classSessionId: classSessionId || null, answer, at: Date.now() });
+}
+
+// ---------- attendance ----------
+
+/** Marks a class attended / missed / cancelled (one live mark per class; the latest edit wins). */
+export function markAttendance(cls: { id: string; courseId: string; start: number }, status: AttendanceStatus) {
+  const existing = attendanceMarks(snapshot().attendance).get(cls.id);
+  if (existing?.status === status) return existing;
+  return save('attendance', { ...(existing ? { id: existing.id } : {}), courseId: cls.courseId, classSessionId: cls.id, status, at: cls.start });
 }
 
 // ---------- exams ----------

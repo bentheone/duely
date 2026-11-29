@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { router } from 'expo-router';
-import { Flag } from 'lucide-react-native';
-import { DAY, MONTH_SHORT, WEEKDAY_SHORT, formatHHMM, zonedParts } from '@duely/shared';
+import { ChevronRight, Flag } from 'lucide-react-native';
+import { DAY, MONTH_SHORT, WEEKDAY_SHORT, attendanceHistory, formatHHMM, notAttendedClassIds, summarizeAttendance, zonedParts, type AttendanceStatus, type ClassSession } from '@duely/shared';
 import { Chip, CourseLabel, Empty, Gap, PillButton, Screen, SmallButton, T } from '@/components/ui';
 import { TitleRow } from '@/components/ProfileButton';
+import { markAttendance } from '@/features/actions';
 import { openResearch } from '@/features/lecture/blocks';
-import { useClassSessions, useCourses, useLectures } from '@/lib/db/queries';
+import { useAttendance, useClassSessions, useCourses, useLectures } from '@/lib/db/queries';
 import { syncNow } from '@/lib/sync/engine';
 import { useTz } from '@/lib/store';
 import { FONTS, useTheme } from '@/lib/theme';
@@ -19,6 +21,7 @@ export default function Lectures() {
   const tz = useTz();
   const lectures = useLectures();
   const classes = useClassSessions();
+  const attendance = useAttendance();
   const { active, byId } = useCourses();
   const [filter, setFilter] = useState<string | null>(null);
   const [showRelook, setShowRelook] = useState(false);
@@ -28,12 +31,17 @@ export default function Lectures() {
   const mine = useMemo(() => lectures.filter((l) => activeIds.has(l.courseId) && (!filter || l.courseId === filter)), [lectures, activeIds, filter]);
   const toLog = useMemo(() => {
     const logged = new Set(lectures.map((l) => l.classSessionId).filter(Boolean));
+    const skipped = notAttendedClassIds(attendance);
     return classes
-      .filter((cs) => cs.end <= now && cs.end > now - LOG_WINDOW && activeIds.has(cs.courseId) && !logged.has(cs.id) && (!filter || cs.courseId === filter))
+      .filter((cs) => cs.end <= now && cs.end > now - LOG_WINDOW && activeIds.has(cs.courseId) && !logged.has(cs.id) && !skipped.has(cs.id) && (!filter || cs.courseId === filter))
       .sort((a, b) => b.start - a.start)
       .slice(0, 5);
-  }, [classes, lectures, activeIds, filter, now]);
+  }, [classes, lectures, attendance, activeIds, filter, now]);
   const relook = useMemo(() => openResearch(mine), [mine]);
+  const rate = useMemo(() => {
+    const h = attendanceHistory({ classSessions: classes, lectures, marks: attendance, now, courseId: filter ?? undefined }).filter((e) => activeIds.has(e.courseId));
+    return summarizeAttendance(h).rate;
+  }, [classes, lectures, attendance, filter, activeIds, now]);
 
   const newLecture = (courseId?: string, classSessionId?: string) =>
     router.push({ pathname: '/lecture/[id]', params: { id: 'new', ...(courseId ? { courseId } : {}), ...(classSessionId ? { classSessionId } : {}) } });
@@ -56,19 +64,22 @@ export default function Lectures() {
 
       {toLog.length ? (
         <View style={{ marginBottom: 24 }}>
-          <T v="small" tone="danger" style={{ marginBottom: 4 }}>
-            To log
-          </T>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+            <T v="small" tone="danger">
+              To log
+            </T>
+            <T v="small" tone="faint">
+              Swipe if you missed it
+            </T>
+          </View>
           {toLog.map((cs) => {
             const co = byId.get(cs.courseId);
             const p = zonedParts(cs.start, tz);
+            const when = `${WEEKDAY_SHORT[p.weekday]} ${p.day} ${MONTH_SHORT[p.month - 1]} · ${formatHHMM(cs.start, tz)}`;
             return (
-              <View key={cs.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 12 }}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  {co ? <CourseLabel color={co.color} name={co.shortName} suffix={`${WEEKDAY_SHORT[p.weekday]} ${p.day} ${MONTH_SHORT[p.month - 1]} · ${formatHHMM(cs.start, tz)}`} /> : null}
-                </View>
-                <SmallButton title="Log" tone="primary" onPress={() => newLecture(cs.courseId, cs.id)} />
-              </View>
+              <ToLogRow key={cs.id} cs={cs} label={`${co?.shortName ?? 'Class'}, ${when}`} onOpen={() => newLecture(cs.courseId, cs.id)}>
+                {co ? <CourseLabel color={co.color} name={co.shortName} suffix={when} /> : null}
+              </ToLogRow>
             );
           })}
         </View>
@@ -104,7 +115,18 @@ export default function Lectures() {
       {!mine.length && !toLog.length ? (
         <Empty title="No lectures yet" hint="After each class, jot the main topics. Duely reminds you." action={<PillButton title="Log a lecture" onPress={() => newLecture(filter ?? undefined)} />} />
       ) : (
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Attendance${rate == null ? '' : `, ${rate}% attended`}`}
+            onPress={() => router.push(`/attendance/${filter ?? 'all'}`)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}
+          >
+            <T v="meta" tone="muted">
+              Attendance{rate == null ? '' : ` · ${rate}%`}
+            </T>
+            <ChevronRight size={16} color={c.faint} />
+          </Pressable>
           <SmallButton title="+ Lecture" onPress={() => newLecture(filter ?? undefined)} />
         </View>
       )}
@@ -136,5 +158,52 @@ export default function Lectures() {
         );
       })}
     </Screen>
+  );
+}
+
+/** A class still to log: tap to write it up, swipe to say it didn't happen for you. */
+function ToLogRow({ cs, label, onOpen, children }: { cs: ClassSession; label: string; onOpen: () => void; children: React.ReactNode }) {
+  const { c } = useTheme();
+  const action = (status: Exclude<AttendanceStatus, 'attended'>, title: string, bg: string, fg: string) => (close: () => void) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${label}`}
+      onPress={() => {
+        close();
+        markAttendance(cs, status);
+      }}
+      style={{ width: 96, justifyContent: 'center', alignItems: 'center', backgroundColor: bg }}
+    >
+      <T v="small" color={fg}>
+        {title}
+      </T>
+    </Pressable>
+  );
+  const missed = action('missed', 'Missed', c.primaryBg, c.primaryText);
+  const cancelled = action('cancelled', 'Cancelled', c.surfaceButton, c.text);
+  return (
+    <Swipeable
+      friction={2}
+      rightThreshold={40}
+      renderRightActions={(_p, _t, methods) => (
+        <View style={{ flexDirection: 'row' }}>
+          {cancelled(methods.close)}
+          {missed(methods.close)}
+        </View>
+      )}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Log ${label}`}
+        accessibilityHint="Swipe left to mark it missed or cancelled"
+        accessibilityActions={[{ name: 'missed', label: 'Missed' }, { name: 'cancelled', label: 'Cancelled' }]}
+        onAccessibilityAction={(e) => markAttendance(cs, e.nativeEvent.actionName as 'missed' | 'cancelled')}
+        onPress={onOpen}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 12, backgroundColor: c.bg, opacity: pressed ? 0.6 : 1 })}
+      >
+        <View style={{ flex: 1 }}>{children}</View>
+        <ChevronRight size={18} color={c.faint} />
+      </Pressable>
+    </Swipeable>
   );
 }

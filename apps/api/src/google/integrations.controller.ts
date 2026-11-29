@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
-import { CalendarsPutSchema, type CalendarListItem } from '@duely/shared';
+import { CalendarDecisionsBodySchema, CalendarsPutSchema, type CalendarListItem, type CalendarScanResult } from '@duely/shared';
 import { CurrentUser, ZodPipe, type AuthedUser } from '../common/http';
 import { encrypt } from '../common/crypto';
 import { IntegrationAccountModel } from '../db/models';
@@ -54,6 +54,24 @@ export class IntegrationsController {
   @HttpCode(200)
   sync(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(SyncBody)) b: z.infer<typeof SyncBody>) {
     return this.google.sync(u.userId, !!b.force);
+  }
+
+  /** Finds events in the Duely and timetable calendars that Duely doesn't know yet. */
+  @Post('scan')
+  @HttpCode(200)
+  async scan(@CurrentUser() u: AuthedUser): Promise<CalendarScanResult> {
+    await this.acc(u.userId);
+    return this.google.scan(u.userId);
+  }
+
+  /** What the user said each found event is (the device creates the exams/sessions itself, via sync). */
+  @Put('scan/decisions')
+  async decisions(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(CalendarDecisionsBodySchema)) b: z.infer<typeof CalendarDecisionsBodySchema>,
+  ) {
+    await this.acc(u.userId);
+    return this.google.saveDecisions(u.userId, b.decisions);
   }
 
   /** Incremental consent (e.g. drive.file): the device sends the new serverAuthCode. */

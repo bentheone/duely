@@ -102,6 +102,7 @@ export const sessions = sqliteTable('sessions', {
   end: integer('end').notNull(),
   status: text('status', { enum: ['suggested', 'confirmed', 'done', 'skipped'] }).notNull(),
   googleEventId: text('googleEventId'),
+  sourceCalendarId: text('sourceCalendarId'),
 });
 
 export const files = sqliteTable('files', {
@@ -137,6 +138,14 @@ export const lectures = sqliteTable('lectures', {
   recappedAt: integer('recappedAt'),
 });
 
+export const attendance = sqliteTable('attendance', {
+  ...base,
+  courseId: text('courseId').notNull(),
+  classSessionId: text('classSessionId').notNull(),
+  status: text('status', { enum: ['attended', 'missed', 'cancelled'] }).notNull(),
+  at: integer('at').notNull(),
+});
+
 export const outbox = sqliteTable('outbox', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   table: text('table').notNull(),
@@ -170,6 +179,7 @@ export const TABLES = {
   files,
   missedChecks,
   lectures,
+  attendance,
 } satisfies Record<SyncTable, unknown>;
 
 /** Hand-written DDL (kept in step with the Drizzle tables above). Bump DB_VERSION + add a migration on change. */
@@ -202,5 +212,11 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE courses ADD COLUMN scheduleGoogleHash TEXT`,
     `CREATE TABLE IF NOT EXISTS lectures (${B}, courseId TEXT NOT NULL, semesterId TEXT NOT NULL, classSessionId TEXT, at INTEGER NOT NULL, title TEXT NOT NULL, topics TEXT NOT NULL, blocks TEXT NOT NULL, recappedAt INTEGER)`,
     `CREATE INDEX IF NOT EXISTS idx_lecture_course ON lectures(courseId, at)`,
+  ],
+  // v3: class attendance + sessions imported from other Google calendars.
+  [
+    `CREATE TABLE IF NOT EXISTS attendance (${B}, courseId TEXT NOT NULL, classSessionId TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_attendance_class ON attendance(classSessionId)`,
+    `ALTER TABLE sessions ADD COLUMN sourceCalendarId TEXT`,
   ],
 ];

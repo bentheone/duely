@@ -24,7 +24,7 @@ import { CommunityController } from './community/community.controller';
 import { config } from './config';
 
 /** Keep in step with package.json / the app version on every release. */
-export const API_VERSION = '1.2.0';
+export const API_VERSION = '1.3.0';
 
 @Controller('health')
 export class HealthController {

@@ -45,6 +45,7 @@ jest.mock('@/lib/db/queries', () => ({
   useMissedChecks: () => [],
   useSubtasks: () => [],
   useLectures: () => mockLectures,
+  useAttendance: () => [],
 }));
 jest.mock('@/lib/sync/engine', () => ({ syncNow: jest.fn(() => Promise.resolve()) }));
 jest.mock('@/lib/api', () => ({
@@ -56,7 +57,7 @@ jest.mock('@/lib/api', () => ({
   }),
   ApiError: class extends Error {},
 }));
-jest.mock('@/features/actions', () => ({ logMissed: jest.fn(), addManualSession: jest.fn(), confirmSession: jest.fn() }));
+jest.mock('@/features/actions', () => ({ markAttendance: jest.fn(), logMissed: jest.fn(), addManualSession: jest.fn(), confirmSession: jest.fn() }));
 jest.mock('@/lib/store', () => {
   const { DEFAULT_SETTINGS } = jest.requireActual('@duely/shared');
   const state = { user: { name: 'Ben', timezone: 'Africa/Kigali', settings: DEFAULT_SETTINGS }, syncing: false, syncError: null, online: true };

@@ -52,6 +52,7 @@ export const SYNC_TABLES = [
   'files',
   'missedChecks',
   'lectures',
+  'attendance',
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 export const CLIENT_WRITABLE_TABLES: readonly SyncTable[] = SYNC_TABLES.filter(

@@ -10,3 +10,5 @@ export * from './match';
 export * from './parse';
 export * from './reminders';
 export * from './uuid';
+export * from './attendance';
+export * from './calendarScan';

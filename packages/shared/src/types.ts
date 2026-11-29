@@ -10,6 +10,7 @@ import type {
   LectureBlockSchema,
   LectureSchema,
   MissedCheckLogSchema,
+  AttendanceSchema,
   SemesterSchema,
   SessionSchema,
   SettingsPatchSchema,
@@ -34,6 +35,8 @@ export type ClassSlot = z.infer<typeof ClassSlotSchema>;
 export type LectureBlock = z.infer<typeof LectureBlockSchema>;
 export type LectureBlockType = LectureBlock['type'];
 export type Lecture = z.infer<typeof LectureSchema>;
+export type Attendance = z.infer<typeof AttendanceSchema>;
+export type AttendanceStatus = Attendance['status'];
 
 export interface TableRecordMap {
   semesters: Semester;
@@ -46,6 +49,7 @@ export interface TableRecordMap {
   files: FileAttachment;
   missedChecks: MissedCheckLog;
   lectures: Lecture;
+  attendance: Attendance;
 }
 export type AnyRecord = TableRecordMap[SyncTable];
 
