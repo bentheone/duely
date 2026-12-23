@@ -76,6 +76,11 @@ describe('auth', () => {
     expect(me.body.google.connected).toBe(true);
   });
 
+  test('GET /config/web gives the public Google client ID without sign-in', async () => {
+    const r = await ctx.http().get('/config/web').expect(200);
+    expect(r.body.googleWebClientId).toBe('web-client');
+  });
+
   test('web sign-in: code from an allowed /oauth-callback, no ID token', async () => {
     process.env.WEB_ORIGINS = 'https://app.duely.test,http://localhost:51735';
     const r = await ctx

@@ -17,7 +17,11 @@ import { PlannerController } from './planner/planner.controller';
 import { StorageController } from './storage/storage.controller';
 import { ExportController } from './export/export.controller';
 import { connectMongo } from './db/connection';
-import { AccessRequestController, AdminController, FeedbackController } from './access/access.controller';
+import {
+  AccessRequestController,
+  AdminController,
+  FeedbackController,
+} from './access/access.controller';
 import { MAILER, SmtpMailer } from './mail/mailer';
 import { ShareController } from './share/share.controller';
 import { CommunityController } from './community/community.controller';
@@ -31,7 +35,22 @@ export class HealthController {
   @Public()
   @Get()
   health() {
-    return { ok: true, version: API_VERSION, db: mongoose.connection.readyState === 1 ? 'up' : 'down', time: Date.now() };
+    return {
+      ok: true,
+      version: API_VERSION,
+      db: mongoose.connection.readyState === 1 ? 'up' : 'down',
+      time: Date.now(),
+    };
+  }
+}
+
+/** Public settings the web and Mac apps read at start-up (the Google client ID ships in every client anyway). */
+@Controller('config')
+export class PublicConfigController {
+  @Public()
+  @Get('web')
+  web() {
+    return { googleWebClientId: config().googleClientId };
   }
 }
 
@@ -41,6 +60,7 @@ export const DB_READY = Symbol('DB_READY');
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 240 }])],
   controllers: [
     HealthController,
+    PublicConfigController,
     AuthController,
     MeController,
     SyncController,

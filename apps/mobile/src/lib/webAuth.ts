@@ -1,7 +1,7 @@
 // Google sign-in for the web and desktop apps: a full-page redirect to Google and back to
 // /oauth-callback (a popup can't talk back to a cross-origin-isolated page, which the on-device
 // database needs). The API exchanges the code with the same redirect URI.
-import { GOOGLE_WEB_CLIENT_ID } from './config';
+import { API_URL, GOOGLE_WEB_CLIENT_ID } from './config';
 
 export const OAUTH_CALLBACK_PATH = '/oauth-callback';
 const KEY = 'duely.oauth.pending';
@@ -59,15 +59,24 @@ function loadGis(): Promise<Gis> {
   return gisLoad;
 }
 
+async function clientId(): Promise<string> {
+  if (GOOGLE_WEB_CLIENT_ID) return GOOGLE_WEB_CLIENT_ID;
+  // Builds without the ID read it from the API (it's public: every Duely client carries it).
+  const res = await fetch(`${API_URL}/config/web`).catch(() => null);
+  const id = res?.ok
+    ? ((await res.json()) as { googleWebClientId?: string }).googleWebClientId
+    : undefined;
+  if (!id) throw new Error('No connection. Try again when you’re online.');
+  return id;
+}
+
 /** Leaves the page for Google's consent screen; Google sends the browser back to /oauth-callback. */
 export async function beginWebGoogleAuth(
   purpose: WebAuthPurpose,
   scopes: string[],
   returnTo: string,
 ): Promise<never> {
-  if (!GOOGLE_WEB_CLIENT_ID)
-    throw new Error('Google sign-in is not configured for this build (GOOGLE_WEB_CLIENT_ID).');
-  const google = await loadGis();
+  const [google, client_id] = await Promise.all([loadGis(), clientId()]);
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -75,7 +84,7 @@ export async function beginWebGoogleAuth(
   sessionStorage.setItem(KEY, JSON.stringify(pending));
   google.accounts.oauth2
     .initCodeClient({
-      client_id: GOOGLE_WEB_CLIENT_ID,
+      client_id,
       scope: [...new Set([...BASE_SCOPES, ...scopes])].join(' '),
       ux_mode: 'redirect',
       redirect_uri: redirectUri(),
