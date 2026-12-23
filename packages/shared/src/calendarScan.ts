@@ -33,9 +33,12 @@ export const CalendarDecisionSchema = z.object({
   courseId: z.string().max(64).nullable().optional(),
 });
 export type CalendarDecision = z.infer<typeof CalendarDecisionSchema>;
-export const CalendarDecisionsBodySchema = z.object({ decisions: z.array(CalendarDecisionSchema).min(1).max(500) });
+export const CalendarDecisionsBodySchema = z.object({
+  decisions: z.array(CalendarDecisionSchema).min(1).max(500),
+});
 
-const has = (text: string, words: string[]) => words.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`, 'i').test(text));
+const has = (text: string, words: string[]) =>
+  words.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`, 'i').test(text));
 
 const EXAM_TYPES: [Exam['type'], string[]][] = [
   ['midterm', ['mid-?term', 'mid-?sem', 'mid semester']],
@@ -44,8 +47,28 @@ const EXAM_TYPES: [Exam['type'], string[]][] = [
   ['cat', ['cat', 'cats', 'continuous assessment']],
 ];
 const EXAM_WORDS = ['exams?', 'examination', 'tests?', 'assessment'];
-const STUDY_WORDS = ['study', 'studying', 'revision', 'revise', 'review', 'prep', 'practice', 'reading', 'read'];
-const ASSIGNMENT_WORDS = ['assignments?', 'homework', 'hw', 'due', 'deadline', 'submit', 'submission', 'project', 'report'];
+const STUDY_WORDS = [
+  'study',
+  'studying',
+  'revision',
+  'revise',
+  'review',
+  'prep',
+  'practice',
+  'reading',
+  'read',
+];
+const ASSIGNMENT_WORDS = [
+  'assignments?',
+  'homework',
+  'hw',
+  'due',
+  'deadline',
+  'submit',
+  'submission',
+  'project',
+  'report',
+];
 const CLASS_WORDS = ['class', 'lecture', 'lab', 'tutorial', 'seminar', 'session'];
 
 /** Best guess from the event's words. A course match alone suggests a class. */
@@ -54,7 +77,8 @@ export function guessEventKind(
   matchedCourse: boolean,
 ): { kind: ScanKind; examType: Exam['type'] | null } {
   const t = `${text.title ?? ''} ${text.description ?? ''}`;
-  for (const [type, words] of EXAM_TYPES) if (has(t, words)) return { kind: 'exam', examType: type };
+  for (const [type, words] of EXAM_TYPES)
+    if (has(t, words)) return { kind: 'exam', examType: type };
   if (has(t, EXAM_WORDS)) return { kind: 'exam', examType: 'other' };
   if (has(t, STUDY_WORDS)) return { kind: 'study', examType: null };
   if (has(t, ASSIGNMENT_WORDS)) return { kind: 'assignment', examType: null };

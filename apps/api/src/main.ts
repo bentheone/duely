@@ -1,4 +1,3 @@
-
 import 'reflect-metadata';
 import express from 'express';
 import { NestFactory } from '@nestjs/core';
@@ -10,14 +9,10 @@ async function bootstrap() {
   const server = express();
   server.disable('x-powered-by');
 
-  const app = await NestFactory.create(
-    AppModule,
-    new ExpressAdapter(server),
-    {
-      logger: ['log', 'warn', 'error'],
-      bodyParser: true,
-    },
-  );
+  const app = await NestFactory.create(AppModule, new ExpressAdapter(server), {
+    logger: ['log', 'warn', 'error'],
+    bodyParser: true,
+  });
 
   configureApp(app);
 

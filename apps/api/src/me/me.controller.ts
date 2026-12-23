@@ -1,10 +1,16 @@
 import { config } from '../config';
 import { Body, ConflictException, Controller, Get, NotFoundException, Patch } from '@nestjs/common';
-import { ProfilePatchSchema, SettingsPatchSchema, SettingsSchema, type SettingsPatch, type User } from '@duely/shared';
+import {
+  ProfilePatchSchema,
+  SettingsPatchSchema,
+  SettingsSchema,
+  type SettingsPatch,
+  type User,
+} from '@duely/shared';
 import type { z } from 'zod';
 import { DEFAULT_SETTINGS } from '@duely/shared';
 import { CurrentUser, ZodPipe, type AuthedUser } from '../common/http';
-import { IntegrationAccountModel, UserModel, type UserDoc } from '../db/models';
+import { IntegrationAccountModel, LOCAL_SUB_PREFIX, UserModel, type UserDoc } from '../db/models';
 
 export function isAdminEmail(email: string): boolean {
   return config().adminEmails.includes(email.toLowerCase());
@@ -13,14 +19,14 @@ export function isAdminEmail(email: string): boolean {
 export function toPublicUser(u: UserDoc): User {
   return {
     id: u._id,
-    googleSub: u.googleSub,
+    googleSub: u.googleSub.startsWith(LOCAL_SUB_PREFIX) ? '' : u.googleSub,
     email: u.email,
     name: u.name,
     avatarUrl: u.avatarUrl ?? null,
     timezone: u.timezone,
     settings: u.settings,
     activeSemesterId: u.activeSemesterId ?? null,
-    isAdmin: isAdminEmail(u.email),
+    isAdmin: !u.googleSub.startsWith(LOCAL_SUB_PREFIX) && isAdminEmail(u.email),
     username: u.username ?? null,
   };
 }
@@ -45,15 +51,24 @@ export class MeController {
 
   /** Username (unique, lowercase); null clears it. */
   @Patch('profile')
-  async patchProfile(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(ProfilePatchSchema)) b: z.infer<typeof ProfilePatchSchema>) {
+  async patchProfile(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(ProfilePatchSchema)) b: z.infer<typeof ProfilePatchSchema>,
+  ) {
     if (b.username) {
       const taken = await UserModel.exists({ username: b.username, _id: { $ne: u.userId } });
       if (taken) throw new ConflictException('That username is taken');
     }
     try {
-      await UserModel.updateOne({ _id: u.userId }, b.username ? { $set: { username: b.username, updatedAt: Date.now() } } : { $unset: { username: 1 }, $set: { updatedAt: Date.now() } });
+      await UserModel.updateOne(
+        { _id: u.userId },
+        b.username
+          ? { $set: { username: b.username, updatedAt: Date.now() } }
+          : { $unset: { username: 1 }, $set: { updatedAt: Date.now() } },
+      );
     } catch (e) {
-      if ((e as { code?: number }).code === 11000) throw new ConflictException('That username is taken');
+      if ((e as { code?: number }).code === 11000)
+        throw new ConflictException('That username is taken');
       throw e;
     }
     const user = await UserModel.findById(u.userId).lean();
@@ -62,7 +77,10 @@ export class MeController {
   }
 
   @Patch('settings')
-  async patchSettings(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(SettingsPatchSchema)) patch: SettingsPatch) {
+  async patchSettings(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(SettingsPatchSchema)) patch: SettingsPatch,
+  ) {
     const user = await UserModel.findById(u.userId).lean();
     if (!user) throw new NotFoundException();
     const s = structuredClone(user.settings);
@@ -70,7 +88,10 @@ export class MeController {
     for (const [k, v] of Object.entries(rest)) {
       const key = k as keyof typeof s;
       if (v && typeof v === 'object' && !Array.isArray(v))
-        (s as Record<string, unknown>)[key] = { ...((s[key] as object | undefined) ?? (DEFAULT_SETTINGS[key] as object)), ...v };
+        (s as Record<string, unknown>)[key] = {
+          ...((s[key] as object | undefined) ?? (DEFAULT_SETTINGS[key] as object)),
+          ...v,
+        };
       else (s as Record<string, unknown>)[key] = v;
     }
     const settings = SettingsSchema.parse(s);

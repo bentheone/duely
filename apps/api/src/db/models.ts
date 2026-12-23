@@ -1,5 +1,10 @@
 import mongoose, { Schema, type Model } from 'mongoose';
-import { DEFAULT_SETTINGS, DEFAULT_TIMEZONE, type CalendarDecision, type SyncTable } from '@duely/shared';
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_TIMEZONE,
+  type CalendarDecision,
+  type SyncTable,
+} from '@duely/shared';
 
 /**
  * Mongoose models (§5.1). Every document's `_id` is the client-generated UUID v7 string;
@@ -27,7 +32,10 @@ function syncSchema(fields: Record<string, unknown>): Schema<AnyDoc> {
 }
 
 function model<T = AnyDoc>(name: string, schema: Schema<T>): Model<T> {
-  return (mongoose.models[name] as unknown as Model<T>) ?? (mongoose.model<T>(name, schema as never) as unknown as Model<T>);
+  return (
+    (mongoose.models[name] as unknown as Model<T>) ??
+    (mongoose.model<T>(name, schema as never) as unknown as Model<T>)
+  );
 }
 
 // ---- Server-only collections ----
@@ -177,6 +185,49 @@ export const ApiTokenModel = model<ApiTokenDoc>(
   ),
 );
 
+/**
+ * Email and password sign-in. Kept apart from User so Google-only accounts are untouched.
+ * Email-only users get a placeholder googleSub (`local:<userId>`) because that field is unique.
+ */
+export interface PasswordCredentialDoc {
+  _id: string;
+  userId: string;
+  email: string; // lower-case
+  hash: string; // scrypt$N$r$p$salt$hash
+  verifiedAt?: number | null; // set once the emailed link is opened; sign-in waits for it
+  verifyHash?: string | null; // sha256 of the emailed verification token
+  verifyExpiresAt?: number | null;
+  resetHash?: string | null; // sha256 of the emailed reset token
+  resetExpiresAt?: number | null;
+  failedCount?: number;
+  lockedUntil?: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+export const PasswordCredentialModel = model<PasswordCredentialDoc>(
+  'PasswordCredential',
+  new Schema<PasswordCredentialDoc>(
+    {
+      _id: { type: String, required: true },
+      userId: { type: String, required: true, unique: true },
+      email: { type: String, required: true, unique: true },
+      hash: { type: String, required: true },
+      verifiedAt: { type: Number, default: null },
+      verifyHash: { type: String, default: null, index: { sparse: true } },
+      verifyExpiresAt: { type: Number, default: null },
+      resetHash: { type: String, default: null, index: { sparse: true } },
+      resetExpiresAt: { type: Number, default: null },
+      failedCount: { type: Number, default: 0 },
+      lockedUntil: { type: Number, default: null },
+      createdAt: Number,
+      updatedAt: Number,
+    },
+    { versionKey: false },
+  ),
+);
+
+export const LOCAL_SUB_PREFIX = 'local:';
+
 export interface CounterDoc {
   _id: string; // userId
   rev: number;
@@ -185,7 +236,11 @@ export interface CounterDoc {
 export const CounterModel = model<CounterDoc>(
   'Counter',
   new Schema<CounterDoc>(
-    { _id: String, rev: { type: Number, default: 0 }, exportAckedRev: { type: Number, default: 0 } },
+    {
+      _id: String,
+      rev: { type: Number, default: 0 },
+      exportAckedRev: { type: Number, default: 0 },
+    },
     { versionKey: false },
   ),
 );
@@ -255,53 +310,106 @@ export const SemesterModel = model(
 export const CourseModel = model(
   'Course',
   syncSchema({
-    semesterId: String, code: String, title: String, shortName: String, color: String,
-    lecturer: String, room: String, group: String, status: String, finishedAt: Number,
+    semesterId: String,
+    code: String,
+    title: String,
+    shortName: String,
+    color: String,
+    lecturer: String,
+    room: String,
+    group: String,
+    status: String,
+    finishedAt: Number,
     matchRules: [String],
-    schedule: Mixed, scheduleToGoogle: Boolean, scheduleRev: Number,
-    scheduleGoogleEventIds: [String], scheduleGoogleHash: String,
+    schedule: Mixed,
+    scheduleToGoogle: Boolean,
+    scheduleRev: Number,
+    scheduleGoogleEventIds: [String],
+    scheduleGoogleHash: String,
   }),
 );
 const classSessionSchema = syncSchema({
-  courseId: String, googleEventId: String, start: Number, end: Number, room: String, sourceCalendarId: String,
+  courseId: String,
+  googleEventId: String,
+  start: Number,
+  end: Number,
+  room: String,
+  sourceCalendarId: String,
 });
 classSessionSchema.index({ userId: 1, googleEventId: 1 });
 export const ClassSessionModel = model('ClassSession', classSessionSchema);
 export const AssignmentModel = model(
   'Assignment',
   syncSchema({
-    courseId: String, semesterId: String, title: String, notes: String, links: Mixed, dueAt: Number,
-    kind: String, submission: String, marks: Number, status: String, grade: String,
-    progressMode: String, progressManual: Number, group: Mixed, reminderOffsets: Mixed,
-    keepOffline: Boolean, googleTaskId: { type: String, index: true },
+    courseId: String,
+    semesterId: String,
+    title: String,
+    notes: String,
+    links: Mixed,
+    dueAt: Number,
+    kind: String,
+    submission: String,
+    marks: Number,
+    status: String,
+    grade: String,
+    progressMode: String,
+    progressManual: Number,
+    group: Mixed,
+    reminderOffsets: Mixed,
+    keepOffline: Boolean,
+    googleTaskId: { type: String, index: true },
   }),
 );
 export const SubtaskModel = model(
   'Subtask',
   syncSchema({
-    assignmentId: { type: String, index: true }, title: String, dueAt: Number, done: Boolean, order: Number,
+    assignmentId: { type: String, index: true },
+    title: String,
+    dueAt: Number,
+    done: Boolean,
+    order: Number,
     googleTaskId: { type: String, index: true },
   }),
 );
 export const ExamModel = model(
   'Exam',
   syncSchema({
-    courseId: String, semesterId: String, type: String, startsAt: Number, durationMin: Number,
-    room: String, topics: Mixed, notes: String,
+    courseId: String,
+    semesterId: String,
+    type: String,
+    startsAt: Number,
+    durationMin: Number,
+    room: String,
+    topics: Mixed,
+    notes: String,
   }),
 );
 export const SessionModel = model(
   'Session',
   syncSchema({
-    kind: String, assignmentId: String, examId: String, title: String, start: Number, end: Number,
-    status: String, googleEventId: String, sourceCalendarId: String,
+    kind: String,
+    assignmentId: String,
+    examId: String,
+    title: String,
+    start: Number,
+    end: Number,
+    status: String,
+    googleEventId: String,
+    sourceCalendarId: String,
   }),
 );
 export const FileAttachmentModel = model(
   'FileAttachment',
   syncSchema({
-    ownerType: String, ownerId: String, name: String, mime: String, size: Number, provider: String,
-    remoteId: String, remoteUrl: String, checksum: String,
+    ownerType: String,
+    ownerId: String,
+    name: String,
+    mime: String,
+    size: Number,
+    provider: String,
+    remoteId: String,
+    remoteUrl: String,
+    checksum: String,
   }),
 );
 export const MissedCheckLogModel = model(
@@ -312,8 +420,14 @@ export const MissedCheckLogModel = model(
 export const LectureModel = model(
   'Lecture',
   syncSchema({
-    courseId: String, semesterId: String, classSessionId: String, at: Number, title: String,
-    topics: [String], blocks: Mixed, recappedAt: Number,
+    courseId: String,
+    semesterId: String,
+    classSessionId: String,
+    at: Number,
+    title: String,
+    topics: [String],
+    blocks: Mixed,
+    recappedAt: Number,
   }),
 );
 
@@ -344,7 +458,9 @@ export const SERVER_MANAGED_FIELDS: Partial<Record<SyncTable, string[]>> = {
   sessions: ['googleEventId'],
 };
 
-export function toRecord<T = Record<string, unknown>>(doc: Record<string, unknown> | null): T | null {
+export function toRecord<T = Record<string, unknown>>(
+  doc: Record<string, unknown> | null,
+): T | null {
   if (!doc) return null;
   const { _id, ...rest } = doc;
   return { id: _id, ...rest } as T;
@@ -373,7 +489,10 @@ export async function serverUpdate(
   set: Record<string, unknown>,
 ): Promise<void> {
   const rev = await reserveRevs(userId, 1);
-  await TABLE_MODELS[table].updateOne({ _id: id, userId }, { $set: { ...set, rev, updatedAt: Date.now() } });
+  await TABLE_MODELS[table].updateOne(
+    { _id: id, userId },
+    { $set: { ...set, rev, updatedAt: Date.now() } },
+  );
 }
 
 export async function serverInsert(
@@ -384,7 +503,15 @@ export async function serverInsert(
   const rev = await reserveRevs(userId, 1);
   const now = Date.now();
   const { id, ...rest } = record;
-  await TABLE_MODELS[table].create({ createdAt: now, deletedAt: null, ...rest, _id: id, userId, rev, updatedAt: now });
+  await TABLE_MODELS[table].create({
+    createdAt: now,
+    deletedAt: null,
+    ...rest,
+    _id: id,
+    userId,
+    rev,
+    updatedAt: now,
+  });
 }
 
 // ---- Shares (assignment / exam snapshots sent to a friend) ----
@@ -423,7 +550,14 @@ export interface CommunityDoc {
   name: string;
   course: { code: string; shortName: string; title: string; color: string };
   ownerId: string;
-  members: { userId: string; role: 'owner' | 'member'; joinedAt: number; autoSave?: boolean; autoSaveSince?: number | null; lastSeenAt?: number | null }[];
+  members: {
+    userId: string;
+    role: 'owner' | 'member';
+    joinedAt: number;
+    autoSave?: boolean;
+    autoSaveSince?: number | null;
+    lastSeenAt?: number | null;
+  }[];
   inviteToken: string;
   createdAt: number;
   updatedAt: number;
@@ -436,7 +570,20 @@ const communitySchema = new Schema<CommunityDoc>(
     name: { type: String, required: true },
     course: { type: Mixed, required: true },
     ownerId: { type: String, required: true },
-    members: { type: [{ userId: String, role: String, joinedAt: Number, autoSave: Boolean, autoSaveSince: Number, lastSeenAt: Number, _id: false }], default: [] },
+    members: {
+      type: [
+        {
+          userId: String,
+          role: String,
+          joinedAt: Number,
+          autoSave: Boolean,
+          autoSaveSince: Number,
+          lastSeenAt: Number,
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     inviteToken: { type: String, required: true, unique: true },
     createdAt: Number,
     updatedAt: Number,

@@ -38,10 +38,14 @@ export class TokensService {
 
   async issue(userId: string, family = uuidv7()): Promise<AuthTokens> {
     const jti = uuidv7();
-    const refreshToken = jwt.sign({ sub: userId, jti, fam: family, typ: 'refresh' }, config().jwtRefreshSecret, {
-      expiresIn: REFRESH_TTL_S,
-      algorithm: 'HS256',
-    });
+    const refreshToken = jwt.sign(
+      { sub: userId, jti, fam: family, typ: 'refresh' },
+      config().jwtRefreshSecret,
+      {
+        expiresIn: REFRESH_TTL_S,
+        algorithm: 'HS256',
+      },
+    );
     await RefreshTokenModel.create({
       _id: jti,
       userId,
@@ -54,7 +58,9 @@ export class TokensService {
 
   private decodeRefresh(token: string): RefreshClaims {
     try {
-      const p = jwt.verify(token, config().jwtRefreshSecret, { algorithms: ['HS256'] }) as unknown as RefreshClaims;
+      const p = jwt.verify(token, config().jwtRefreshSecret, {
+        algorithms: ['HS256'],
+      }) as unknown as RefreshClaims;
       if (p.typ !== 'refresh') throw new Error('bad type');
       return p;
     } catch {
@@ -81,13 +87,27 @@ export class TokensService {
     await this.revokeFamily(claims.fam);
   }
 
+  /** Signs the user out everywhere (after a password reset). */
+  async revokeAll(userId: string): Promise<void> {
+    await RefreshTokenModel.updateMany(
+      { userId, revokedAt: null },
+      { $set: { revokedAt: Date.now() } },
+    );
+  }
+
   async revokeFamily(family: string): Promise<void> {
-    await RefreshTokenModel.updateMany({ family, revokedAt: null }, { $set: { revokedAt: Date.now() } });
+    await RefreshTokenModel.updateMany(
+      { family, revokedAt: null },
+      { $set: { revokedAt: Date.now() } },
+    );
   }
 
   // ---- Personal API tokens (v2 Mac helper) ----
 
-  async createPat(userId: string, name: string): Promise<{ id: string; token: string; name: string }> {
+  async createPat(
+    userId: string,
+    name: string,
+  ): Promise<{ id: string; token: string; name: string }> {
     const token = `duely_pat_${randomToken(32)}`;
     const id = uuidv7();
     await ApiTokenModel.create({

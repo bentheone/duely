@@ -28,7 +28,10 @@ export interface ParseResult {
   spans: ParseSpan[];
 }
 
-type ParseCourse = Pick<Course, 'id' | 'shortName' | 'code' | 'matchRules' | 'status' | 'deletedAt' | 'title'>;
+type ParseCourse = Pick<
+  Course,
+  'id' | 'shortName' | 'code' | 'matchRules' | 'status' | 'deletedAt' | 'title'
+>;
 
 export interface ParseOptions {
   now?: number;
@@ -50,15 +53,43 @@ const examType = (t: ExamTypeValue) => (r: ParseResult) => {
 };
 
 const KEYWORDS: KeywordRule[] = [
-  { re: /(?<![a-z0-9])(?:group|team|grp)(?![a-z0-9])/gi, kind: 'kind', apply: (r) => (r.kind = 'group') },
-  { re: /(?<![a-z0-9])(?:individual|solo|indiv)(?![a-z0-9])/gi, kind: 'kind', apply: (r) => (r.kind = 'individual') },
-  { re: /(?<![a-z0-9])(?:on\s+|via\s+|through\s+)?moodle(?![a-z0-9])/gi, kind: 'submission', apply: (r) => (r.submission = 'moodle') },
-  { re: /(?<![a-z0-9])(?:by\s+|via\s+)?e-?mail(?:ed)?(?![a-z0-9])/gi, kind: 'submission', apply: (r) => (r.submission = 'email') },
-  { re: /(?<![a-z0-9])(?:printed|print(?:\s+out)?|hard\s*copy)(?![a-z0-9])/gi, kind: 'submission', apply: (r) => (r.submission = 'printed') },
-  { re: /(?<![a-z0-9])in[\s-]class(?![a-z0-9])/gi, kind: 'submission', apply: (r) => (r.submission = 'in_class') },
+  {
+    re: /(?<![a-z0-9])(?:group|team|grp)(?![a-z0-9])/gi,
+    kind: 'kind',
+    apply: (r) => (r.kind = 'group'),
+  },
+  {
+    re: /(?<![a-z0-9])(?:individual|solo|indiv)(?![a-z0-9])/gi,
+    kind: 'kind',
+    apply: (r) => (r.kind = 'individual'),
+  },
+  {
+    re: /(?<![a-z0-9])(?:on\s+|via\s+|through\s+)?moodle(?![a-z0-9])/gi,
+    kind: 'submission',
+    apply: (r) => (r.submission = 'moodle'),
+  },
+  {
+    re: /(?<![a-z0-9])(?:by\s+|via\s+)?e-?mail(?:ed)?(?![a-z0-9])/gi,
+    kind: 'submission',
+    apply: (r) => (r.submission = 'email'),
+  },
+  {
+    re: /(?<![a-z0-9])(?:printed|print(?:\s+out)?|hard\s*copy)(?![a-z0-9])/gi,
+    kind: 'submission',
+    apply: (r) => (r.submission = 'printed'),
+  },
+  {
+    re: /(?<![a-z0-9])in[\s-]class(?![a-z0-9])/gi,
+    kind: 'submission',
+    apply: (r) => (r.submission = 'in_class'),
+  },
   { re: /(?<![a-z0-9])quiz(?:zes)?(?![a-z0-9])/gi, kind: 'exam', apply: examType('quiz') },
   { re: /(?<![a-z0-9])cats?(?![a-z0-9])/gi, kind: 'exam', apply: examType('cat') },
-  { re: /(?<![a-z0-9])mid[\s-]?(?:term|sem(?:ester)?)s?(?![a-z0-9])/gi, kind: 'exam', apply: examType('midterm') },
+  {
+    re: /(?<![a-z0-9])mid[\s-]?(?:term|sem(?:ester)?)s?(?![a-z0-9])/gi,
+    kind: 'exam',
+    apply: examType('midterm'),
+  },
   {
     re: new RegExp(`(?<![a-z0-9])mid(?![a-z0-9])(?!\\s+(?:${ASSIGNMENT_NOUNS})\\b)`, 'gi'),
     kind: 'exam',
@@ -103,7 +134,12 @@ export function parseQuickAdd(
   }
   if (best) {
     result.courseId = best.c.id;
-    result.spans.push({ start: best.start, end: best.end, kind: 'course', text: input.slice(best.start, best.end) });
+    result.spans.push({
+      start: best.start,
+      end: best.end,
+      kind: 'course',
+      text: input.slice(best.start, best.end),
+    });
     work = mask(work, best.start, best.end);
   }
 
@@ -113,7 +149,12 @@ export function parseQuickAdd(
     let m: RegExpExecArray | null;
     while ((m = rule.re.exec(work))) {
       rule.apply(result, m[0]);
-      result.spans.push({ start: m.index, end: m.index + m[0].length, kind: rule.kind, text: input.slice(m.index, m.index + m[0].length) });
+      result.spans.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        kind: rule.kind,
+        text: input.slice(m.index, m.index + m[0].length),
+      });
       work = mask(work, m.index, m.index + m[0].length);
       rule.re.lastIndex = m.index + m[0].length;
     }
@@ -121,7 +162,11 @@ export function parseQuickAdd(
 
   // 3. Date / time (chrono, forward-dated, in the user's timezone).
   const offset = tzOffsetMinutes(tz, now);
-  const parsed = chrono.parse(work, { instant: new Date(now), timezone: offset }, { forwardDate: true });
+  const parsed = chrono.parse(
+    work,
+    { instant: new Date(now), timezone: offset },
+    { forwardDate: true },
+  );
   const first = parsed[0];
   if (first) {
     const s = first.start;
@@ -136,7 +181,12 @@ export function parseQuickAdd(
     if (due <= now && s.isCertain('weekday') && !s.isCertain('day')) due += 7 * DAY;
     result.dueAt = due;
     result.hasTime = hasTime;
-    result.spans.push({ start: first.index, end: first.index + first.text.length, kind: 'date', text: input.slice(first.index, first.index + first.text.length) });
+    result.spans.push({
+      start: first.index,
+      end: first.index + first.text.length,
+      kind: 'date',
+      text: input.slice(first.index, first.index + first.text.length),
+    });
     work = mask(work, first.index, first.index + first.text.length);
   }
 
@@ -144,7 +194,11 @@ export function parseQuickAdd(
   const words = work.split(/\s+/).filter(Boolean);
   while (words.length && EDGE_WORDS.test(words[0]!)) words.shift();
   while (words.length && EDGE_WORDS.test(words[words.length - 1]!)) words.pop();
-  let title = words.join(' ').replace(/\s+([,.;:])/g, '$1').replace(/[,;:]+$/, '').trim();
+  let title = words
+    .join(' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/[,;:]+$/, '')
+    .trim();
   if (title) title = title[0]!.toUpperCase() + title.slice(1);
   if (!title && result.isExam) title = EXAM_TYPE_LABELS[result.examType ?? 'other'];
   result.title = title;

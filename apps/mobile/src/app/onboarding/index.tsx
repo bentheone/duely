@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Gap, PillButton, Screen, T } from '@/components/ui';
 import { signInWithGoogle } from '@/lib/auth';
 import { routeAfterSignIn } from '@/features/afterSignIn';
@@ -71,6 +71,12 @@ export default function Welcome() {
         intro ? (
           <Animated.View entering={FadeInDown.duration(420)}>
             <PillButton title="Sign in with Google" onPress={go} loading={busy} />
+            <Gap h={10} />
+            <PillButton
+              title="Use email instead"
+              kind="secondary"
+              onPress={() => router.push('/onboarding/email')}
+            />
           </Animated.View>
         ) : (
           <View style={{ height: 56 }} />

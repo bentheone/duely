@@ -16,7 +16,10 @@ export class SyncController {
 
   @Post('push')
   @HttpCode(200)
-  push(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(PushBodySchema)) body: z.infer<typeof PushBodySchema>) {
+  push(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(PushBodySchema)) body: z.infer<typeof PushBodySchema>,
+  ) {
     return this.sync.push(u.userId, body.changes);
   }
 

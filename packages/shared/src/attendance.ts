@@ -21,7 +21,10 @@ export interface AttendanceSummary {
 
 type ClassLite = Pick<ClassSession, 'id' | 'courseId' | 'start' | 'end' | 'deletedAt'>;
 type LectureLite = Pick<Lecture, 'id' | 'classSessionId' | 'deletedAt'>;
-type MarkLite = Pick<Attendance, 'id' | 'classSessionId' | 'courseId' | 'status' | 'at' | 'updatedAt' | 'deletedAt'>;
+type MarkLite = Pick<
+  Attendance,
+  'id' | 'classSessionId' | 'courseId' | 'status' | 'at' | 'updatedAt' | 'deletedAt'
+>;
 
 /** The live mark per class (newest edit wins, so two devices marking the same class agree). */
 export function attendanceMarks<T extends MarkLite>(marks: T[]): Map<string, T> {
@@ -48,11 +51,13 @@ export function attendanceHistory(input: {
   const { now, courseId } = input;
   const marks = attendanceMarks(input.marks);
   const lectureBy = new Map<string, string>();
-  for (const l of input.lectures) if (!l.deletedAt && l.classSessionId) lectureBy.set(l.classSessionId, l.id);
+  for (const l of input.lectures)
+    if (!l.deletedAt && l.classSessionId) lectureBy.set(l.classSessionId, l.id);
   const out: AttendanceEntry[] = [];
   const seen = new Set<string>();
   for (const cs of input.classSessions) {
-    if (cs.deletedAt || cs.end > now || (courseId && cs.courseId !== courseId) || seen.has(cs.id)) continue;
+    if (cs.deletedAt || cs.end > now || (courseId && cs.courseId !== courseId) || seen.has(cs.id))
+      continue;
     seen.add(cs.id);
     const m = marks.get(cs.id);
     out.push({
@@ -67,7 +72,15 @@ export function attendanceHistory(input: {
   }
   for (const m of marks.values()) {
     if (seen.has(m.classSessionId) || (courseId && m.courseId !== courseId) || m.at > now) continue;
-    out.push({ classSessionId: m.classSessionId, courseId: m.courseId, start: m.at, end: null, status: m.status, marked: true, lectureId: lectureBy.get(m.classSessionId) ?? null });
+    out.push({
+      classSessionId: m.classSessionId,
+      courseId: m.courseId,
+      start: m.at,
+      end: null,
+      status: m.status,
+      marked: true,
+      lectureId: lectureBy.get(m.classSessionId) ?? null,
+    });
   }
   return out.sort((a, b) => b.start - a.start);
 }

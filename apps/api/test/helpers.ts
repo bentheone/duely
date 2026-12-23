@@ -6,7 +6,12 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import type { Interval } from '@duely/shared';
-import { GOOGLE_API_FACTORY, type GEvent, type GoogleApi, type GTask } from '../src/google/google.client';
+import {
+  GOOGLE_API_FACTORY,
+  type GEvent,
+  type GoogleApi,
+  type GTask,
+} from '../src/google/google.client';
 import { AppModule } from '../src/app.module';
 import { GOOGLE_IDENTITY } from '../src/auth/google-identity';
 import { configureApp } from '../src/serverless';
@@ -44,7 +49,12 @@ export function fakeGoogle(): FakeGoogle {
       return (f.events.get(calId) ?? []).filter((e) => (e.start ?? 0) < max && (e.end ?? 0) > min);
     },
     async syncEvents(calId) {
-      return { events: (f.events.get(calId) ?? []).filter((e) => e.status === 'cancelled' || e.duelySessionId), nextSyncToken: 'tok' };
+      return {
+        events: (f.events.get(calId) ?? []).filter(
+          (e) => e.status === 'cancelled' || e.duelySessionId,
+        ),
+        nextSyncToken: 'tok',
+      };
     },
     async insertEvent(calId, ev) {
       const e = { ...ev, id: nextId('ev') };
@@ -74,7 +84,13 @@ export function fakeGoogle(): FakeGoogle {
       return [...f.tasks.values()].filter((t) => t.listId === listId);
     },
     async insertTask(listId, task, parent) {
-      const t = { ...task, id: nextId('task'), parent: parent ?? null, listId, updated: new Date().toISOString() };
+      const t = {
+        ...task,
+        id: nextId('task'),
+        parent: parent ?? null,
+        listId,
+        updated: new Date().toISOString(),
+      };
       f.tasks.set(t.id, t);
       f.calls.push(`insertTask:${task.title}`);
       return t;
@@ -106,7 +122,10 @@ export interface TestCtx {
   mongo: MongoMemoryServer;
   google: FakeGoogle;
   http: () => ReturnType<typeof request>;
-  signIn: (sub?: string, email?: string) => Promise<{ accessToken: string; refreshToken: string; userId: string }>;
+  signIn: (
+    sub?: string,
+    email?: string,
+  ) => Promise<{ accessToken: string; refreshToken: string; userId: string }>;
   mail: FakeMailer;
 }
 
@@ -147,7 +166,10 @@ export async function setup(): Promise<TestCtx> {
       exchangeCode: async (code: string, redirectUri?: string) => ({
         idToken: redirectUri ? `id:${code}` : undefined,
         refreshToken: 'google-refresh',
-        scopes: ['https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/tasks'],
+        scopes: [
+          'https://www.googleapis.com/auth/calendar',
+          'https://www.googleapis.com/auth/tasks',
+        ],
       }),
     })
     .overrideProvider(GOOGLE_API_FACTORY)
@@ -161,9 +183,16 @@ export async function setup(): Promise<TestCtx> {
   const signIn = async (sub = 'alice', email?: string) => {
     const r = await http()
       .post('/auth/google')
-      .send({ idToken: `test-id-token:${sub}${email ? `:${email}` : ''}`, serverAuthCode: 'code-123' })
+      .send({
+        idToken: `test-id-token:${sub}${email ? `:${email}` : ''}`,
+        serverAuthCode: 'code-123',
+      })
       .expect(200);
-    return { accessToken: r.body.accessToken, refreshToken: r.body.refreshToken, userId: r.body.user.id };
+    return {
+      accessToken: r.body.accessToken,
+      refreshToken: r.body.refreshToken,
+      userId: r.body.user.id,
+    };
   };
   return { app, mongo, google, http, signIn, mail };
 }

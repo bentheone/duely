@@ -40,7 +40,7 @@
 | Backend | **NestJS** deployed on **Vercel** (serverless) |
 | DB | **MongoDB Atlas** with **Mongoose** |
 | Offline | **Offline-first**: on-device SQLite is the source of truth for the UI; background sync with the API |
-| Auth | Google Sign-In only |
+| Auth | Google Sign-In, or email and password (owner's ask, 23 Dec 2026). Email accounts confirm their address by an emailed link before they can sign in, reset passwords by email, and have no Google Calendar/Tasks/Drive sync. Admin and owner rights come from Google accounts only. |
 | Storage | Owner: his Cloudinary. Other users: **choose** Cloudinary (own credentials) **or** Google Drive |
 | Reminders app | v1 Google Tasks only; Apple Reminders via Mac helper in v2 |
 | Name | **Duely** |

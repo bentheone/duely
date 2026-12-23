@@ -1,4 +1,11 @@
-import { BadRequestException, Body, Controller, HttpCode, NotFoundException, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  HttpCode,
+  NotFoundException,
+  Post,
+} from '@nestjs/common';
 import type { z } from 'zod';
 import {
   DAY,
@@ -10,7 +17,13 @@ import {
   type Session,
 } from '@duely/shared';
 import { CurrentUser, ZodPipe, type AuthedUser } from '../common/http';
-import { AssignmentModel, ClassSessionModel, ExamModel, SessionModel, UserModel } from '../db/models';
+import {
+  AssignmentModel,
+  ClassSessionModel,
+  ExamModel,
+  SessionModel,
+  UserModel,
+} from '../db/models';
 import { GoogleSyncService } from '../google/google-sync.service';
 
 type Body_ = z.infer<typeof PlannerRequestSchema>;
@@ -33,7 +46,11 @@ export class PlannerController {
     let title: string;
     let kind: Session['kind'];
     if (b.assignmentId) {
-      const a = await AssignmentModel.findOne({ _id: b.assignmentId, userId, deletedAt: null }).lean();
+      const a = await AssignmentModel.findOne({
+        _id: b.assignmentId,
+        userId,
+        deletedAt: null,
+      }).lean();
       if (!a) throw new NotFoundException('Assignment not found');
       if (!a.dueAt) throw new BadRequestException('Assignment has no due date');
       deadline = a.dueAt as number;
@@ -54,14 +71,25 @@ export class PlannerController {
     const busy: Interval[] = [];
     const acc = await this.google.account(userId);
     if (acc?.refreshTokenEnc) {
-      const cals = [...new Set([...acc.timetableCalendarIds, ...acc.busyCalendarIds, ...(acc.duelyCalendarId ? [acc.duelyCalendarId] : [])])];
+      const cals = [
+        ...new Set([
+          ...acc.timetableCalendarIds,
+          ...acc.busyCalendarIds,
+          ...(acc.duelyCalendarId ? [acc.duelyCalendarId] : []),
+        ]),
+      ];
       try {
         busy.push(...(await this.google.api(acc).freeBusy(cals, from, before, tz)));
       } catch {
         // offline from Google → fall back to local knowledge only
       }
     }
-    const classes = await ClassSessionModel.find({ userId, deletedAt: null, end: { $gt: from }, start: { $lt: before } }).lean();
+    const classes = await ClassSessionModel.find({
+      userId,
+      deletedAt: null,
+      end: { $gt: from },
+      start: { $lt: before },
+    }).lean();
     busy.push(...classes.map((c) => ({ start: c.start as number, end: c.end as number })));
     const sessions = await SessionModel.find({
       userId,

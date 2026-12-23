@@ -54,6 +54,41 @@ async function storeAuth(auth: AuthResponse): Promise<AuthResponse> {
   return auth;
 }
 
+// ---- Email and password ----
+
+const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Creates the account and emails a confirmation link; sign-in works once the link is opened. */
+export async function registerWithEmail(
+  name: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  await api('/auth/register', { auth: false, body: { name, email, password, timezone: tz() } });
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<AuthResponse> {
+  return storeAuth(
+    await api<AuthResponse>('/auth/login', { auth: false, body: { email, password } }),
+  );
+}
+
+/** Opened from the confirmation email: confirms the address and signs in on this device. */
+export async function confirmEmail(token: string): Promise<AuthResponse> {
+  return storeAuth(await api<AuthResponse>('/auth/email/verify', { auth: false, body: { token } }));
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api('/auth/password/forgot', { auth: false, body: { email } });
+}
+
+/** Opened from the reset email: sets the new password and signs in on this device. */
+export async function resetPassword(token: string, password: string): Promise<AuthResponse> {
+  return storeAuth(
+    await api<AuthResponse>('/auth/password/reset', { auth: false, body: { token, password } }),
+  );
+}
+
 /** Web/desktop: Google sent the browser back with a code; the API exchanges it with the same redirect URI. */
 export async function completeWebSignIn(code: string): Promise<AuthResponse> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -1,6 +1,13 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CourseModel, AssignmentModel, SubtaskModel, CounterModel, UserModel, currentRev } from '../db/models';
+import {
+  CourseModel,
+  AssignmentModel,
+  SubtaskModel,
+  CounterModel,
+  UserModel,
+  currentRev,
+} from '../db/models';
 import { AllowPat, CurrentUser, ZodPipe, type AuthedUser } from '../common/http';
 import { formatHHMM } from '@duely/shared';
 
@@ -26,7 +33,10 @@ export interface ReminderExportItem {
 export class ExportController {
   @AllowPat()
   @Get('reminders')
-  async reminders(@CurrentUser() u: AuthedUser, @Query(new ZodPipe(SinceQuery)) q: z.infer<typeof SinceQuery>) {
+  async reminders(
+    @CurrentUser() u: AuthedUser,
+    @Query(new ZodPipe(SinceQuery)) q: z.infer<typeof SinceQuery>,
+  ) {
     const userId = u.userId;
     const user = await UserModel.findById(userId).lean();
     const tz = user?.timezone ?? 'Africa/Kigali';
@@ -42,7 +52,9 @@ export class ExportController {
         id: String(a._id),
         parentId: null,
         title: `${c?.shortName ?? ''} — ${a.title}`,
-        notes: a.dueAt ? `Due ${formatHHMM(a.dueAt as number, tz)}\nduely://assignment/${a._id}` : `duely://assignment/${a._id}`,
+        notes: a.dueAt
+          ? `Due ${formatHHMM(a.dueAt as number, tz)}\nduely://assignment/${a._id}`
+          : `duely://assignment/${a._id}`,
         dueAt: (a.dueAt as number) ?? null,
         completed: ['done', 'submitted', 'graded'].includes(String(a.status)),
         deleted: !!a.deletedAt || inactive,
@@ -70,7 +82,11 @@ export class ExportController {
   @Post('reminders/ack')
   @HttpCode(200)
   async ack(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(AckBody)) b: z.infer<typeof AckBody>) {
-    await CounterModel.updateOne({ _id: u.userId }, { $max: { exportAckedRev: b.rev } }, { upsert: true });
+    await CounterModel.updateOne(
+      { _id: u.userId },
+      { $max: { exportAckedRev: b.rev } },
+      { upsert: true },
+    );
     return { ok: true };
   }
 }

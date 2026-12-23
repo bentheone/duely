@@ -36,7 +36,9 @@ export interface GTask {
 
 /** The slice of Google APIs Duely uses — mocked in tests. */
 export interface GoogleApi {
-  listCalendars(): Promise<{ id: string; summary: string; primary: boolean; backgroundColor?: string }[]>;
+  listCalendars(): Promise<
+    { id: string; summary: string; primary: boolean; backgroundColor?: string }[]
+  >;
   createCalendar(summary: string, timeZone: string): Promise<string>;
   listEvents(calendarId: string, timeMin: number, timeMax: number): Promise<GEvent[]>;
   syncEvents(
@@ -47,7 +49,12 @@ export interface GoogleApi {
   insertEvent(calendarId: string, ev: Omit<GEvent, 'id'>, tz: string): Promise<GEvent>;
   patchEvent(calendarId: string, eventId: string, ev: Partial<GEvent>, tz: string): Promise<GEvent>;
   deleteEvent(calendarId: string, eventId: string): Promise<void>;
-  freeBusy(calendarIds: string[], timeMin: number, timeMax: number, tz: string): Promise<Interval[]>;
+  freeBusy(
+    calendarIds: string[],
+    timeMin: number,
+    timeMax: number,
+    tz: string,
+  ): Promise<Interval[]>;
   listTaskLists(): Promise<{ id: string; title: string }[]>;
   createTaskList(title: string): Promise<string>;
   listTasks(listId: string, updatedMin: number | null): Promise<GTask[]>;
@@ -55,7 +62,12 @@ export interface GoogleApi {
   patchTask(listId: string, taskId: string, patch: Partial<GTask>): Promise<GTask>;
   deleteTask(listId: string, taskId: string): Promise<void>;
   createDriveFolder(name: string): Promise<string>;
-  createResumableUpload(folderId: string, name: string, mime: string, size: number): Promise<string>;
+  createResumableUpload(
+    folderId: string,
+    name: string,
+    mime: string,
+    size: number,
+  ): Promise<string>;
   accessToken(): Promise<string>;
 }
 
@@ -103,9 +115,12 @@ function eventToApi(ev: Partial<GEvent>, tz: string) {
     description: ev.description ?? undefined,
     location: ev.location ?? undefined,
     colorId: ev.colorId ?? undefined,
-    start: ev.start != null ? { dateTime: new Date(ev.start).toISOString(), timeZone: tz } : undefined,
+    start:
+      ev.start != null ? { dateTime: new Date(ev.start).toISOString(), timeZone: tz } : undefined,
     end: ev.end != null ? { dateTime: new Date(ev.end).toISOString(), timeZone: tz } : undefined,
-    extendedProperties: ev.duelySessionId ? { private: { duelySessionId: ev.duelySessionId } } : undefined,
+    extendedProperties: ev.duelySessionId
+      ? { private: { duelySessionId: ev.duelySessionId } }
+      : undefined,
     recurrence: ev.recurrence ?? undefined,
   };
 }
@@ -194,7 +209,8 @@ class RealGoogleApi implements GoogleApi {
         nextSyncToken = r.data.nextSyncToken ?? nextSyncToken;
       } while (pageToken);
     } catch (e) {
-      if ((e as { code?: number }).code === 410) return { events: [], nextSyncToken: null, tokenExpired: true };
+      if ((e as { code?: number }).code === 410)
+        return { events: [], nextSyncToken: null, tokenExpired: true };
       throw e;
     }
     return { events: out, nextSyncToken };
@@ -231,7 +247,8 @@ class RealGoogleApi implements GoogleApi {
     });
     const out: Interval[] = [];
     for (const c of Object.values(r.data.calendars ?? {}))
-      for (const b of c.busy ?? []) out.push({ start: Date.parse(b.start!), end: Date.parse(b.end!) });
+      for (const b of c.busy ?? [])
+        out.push({ start: Date.parse(b.start!), end: Date.parse(b.end!) });
     return out;
   }
 
@@ -278,14 +295,20 @@ class RealGoogleApi implements GoogleApi {
     const r = await this.tasks.tasks.insert({
       tasklist: listId,
       parent,
-      requestBody: { title: task.title, notes: task.notes, due: task.due, status: task.status ?? 'needsAction' },
+      requestBody: {
+        title: task.title,
+        notes: task.notes,
+        due: task.due,
+        status: task.status ?? 'needsAction',
+      },
     });
     return { id: r.data.id!, updated: r.data.updated, status: r.data.status };
   }
 
   async patchTask(listId: string, taskId: string, patch: Partial<GTask>) {
     const body: Record<string, unknown> = {};
-    for (const k of ['title', 'notes', 'due', 'status'] as const) if (k in patch) body[k] = patch[k];
+    for (const k of ['title', 'notes', 'due', 'status'] as const)
+      if (k in patch) body[k] = patch[k];
     if (patch.status === 'needsAction') body.completed = null;
     const r = await this.tasks.tasks.patch({ tasklist: listId, task: taskId, requestBody: body });
     return { id: r.data.id!, updated: r.data.updated, status: r.data.status };
@@ -310,16 +333,19 @@ class RealGoogleApi implements GoogleApi {
   /** Resumable upload session (§9.2); the device PUTs the bytes straight to the returned URL. */
   async createResumableUpload(folderId: string, name: string, mime: string, size: number) {
     const token = await this.accessToken();
-    const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json; charset=UTF-8',
-        'X-Upload-Content-Type': mime,
-        'X-Upload-Content-Length': String(size),
+    const res = await fetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': mime,
+          'X-Upload-Content-Length': String(size),
+        },
+        body: JSON.stringify({ name, parents: [folderId] }),
       },
-      body: JSON.stringify({ name, parents: [folderId] }),
-    });
+    );
     const url = res.headers.get('location');
     if (!res.ok || !url) throw new Error(`Drive session failed (${res.status})`);
     return url;

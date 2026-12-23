@@ -7,10 +7,26 @@ const TZ = 'Africa/Kigali';
 // Tuesday 10 Nov 2026, 10:00 Kigali (08:00 UTC)
 const NOW = Date.UTC(2026, 10, 10, 8, 0);
 
-function course(id: string, shortName: string, code: string, title: string, status: Course['status'] = 'active'): Course {
+function course(
+  id: string,
+  shortName: string,
+  code: string,
+  title: string,
+  status: Course['status'] = 'active',
+): Course {
   return {
-    id, userId: 'u', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0,
-    semesterId: 's', code, title, shortName, color: '#EA580C', status,
+    id,
+    userId: 'u',
+    createdAt: 0,
+    updatedAt: 0,
+    deletedAt: null,
+    rev: 0,
+    semesterId: 's',
+    code,
+    title,
+    shortName,
+    color: '#EA580C',
+    status,
     matchRules: defaultMatchRules({ code, shortName, title }),
   };
 }
@@ -51,14 +67,19 @@ describe('parseQuickAdd', () => {
     expect(local(p('Networks report 23 nov').dueAt!)).toBe('2026-11-23 23:59');
   });
   test('tomorrow', () => expect(local(p('C exercises tomorrow').dueAt!)).toBe('2026-11-11 23:59'));
-  test('tomorrow with time', () => expect(local(p('C exercises tomorrow 8am').dueAt!)).toBe('2026-11-11 08:00'));
-  test('in 3 days', () => expect(local(p('Health essay in 3 days').dueAt!)).toBe('2026-11-13 23:59'));
-  test('weekday is forward-dated', () => expect(local(p('Philosophy reading mon').dueAt!)).toBe('2026-11-16 23:59'));
+  test('tomorrow with time', () =>
+    expect(local(p('C exercises tomorrow 8am').dueAt!)).toBe('2026-11-11 08:00'));
+  test('in 3 days', () =>
+    expect(local(p('Health essay in 3 days').dueAt!)).toBe('2026-11-13 23:59'));
+  test('weekday is forward-dated', () =>
+    expect(local(p('Philosophy reading mon').dueAt!)).toBe('2026-11-16 23:59'));
   test('same weekday means next week when time passed', () => {
     expect(local(p('Networks lab tue 9am').dueAt!)).toBe('2026-11-17 09:00');
   });
-  test('24h time', () => expect(local(p('Soft Eng SRS fri 17:30').dueAt!)).toBe('2026-11-13 17:30'));
-  test('month name first', () => expect(local(p('PL/SQL project Dec 2').dueAt!)).toBe('2026-12-02 23:59'));
+  test('24h time', () =>
+    expect(local(p('Soft Eng SRS fri 17:30').dueAt!)).toBe('2026-11-13 17:30'));
+  test('month name first', () =>
+    expect(local(p('PL/SQL project Dec 2').dueAt!)).toBe('2026-12-02 23:59'));
   test('next week', () => expect(p('Networks reading next week').dueAt).toBeGreaterThan(NOW));
   test('no date', () => {
     const r = p('Soft Eng diagrams');
@@ -76,7 +97,8 @@ describe('parseQuickAdd', () => {
   });
   test('C does not match inside words', () => expect(p('Calculus notes').courseId).toBeUndefined());
   test('C++ is not course C', () => expect(p('C++ notes').courseId).toBeUndefined());
-  test('title word rule matches course', () => expect(p('software engineering essay').courseId).toBe('se'));
+  test('title word rule matches course', () =>
+    expect(p('software engineering essay').courseId).toBe('se'));
   test('longest match wins', () => expect(p('Soft Eng report').courseId).toBe('se'));
   test('finished course is ignored', () => expect(p('Algebra homework').courseId).toBeUndefined());
   test('unknown course', () => {
@@ -96,7 +118,8 @@ describe('parseQuickAdd', () => {
   test('email submission', () => expect(p('Philosophy reflection email').submission).toBe('email'));
   test('printed submission', () => expect(p('Soft Eng report printed').submission).toBe('printed'));
   test('print submission', () => expect(p('Soft Eng report print').submission).toBe('printed'));
-  test('in class submission', () => expect(p('C exercise in class wed').submission).toBe('in_class'));
+  test('in class submission', () =>
+    expect(p('C exercise in class wed').submission).toBe('in_class'));
 
   test('quiz switches to exam', () => {
     const r = p('Networks quiz thu 9am');

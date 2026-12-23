@@ -1,4 +1,17 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Header, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Header,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { z } from 'zod';
@@ -18,7 +31,13 @@ import {
   type SharedItem,
 } from '@duely/shared';
 import { CurrentUser, Public, ZodPipe, type AuthedUser } from '../common/http';
-import { CommunityModel, CommunityPostModel, UserModel, type CommunityDoc, type CommunityPostDoc } from '../db/models';
+import {
+  CommunityModel,
+  CommunityPostModel,
+  UserModel,
+  type CommunityDoc,
+  type CommunityPostDoc,
+} from '../db/models';
 import { landingHtml, origin, token } from '../share/share.controller';
 import { sharedFileDownload, snapshotItem } from '../share/snapshot';
 
@@ -33,16 +52,25 @@ const PAGE = 50;
 export class CommunityController {
   private async load(id: string, userId: string): Promise<CommunityDoc> {
     const c = await CommunityModel.findOne({ _id: id, deletedAt: null }).lean();
-    if (!c || !c.members.some((m) => m.userId === userId)) throw new NotFoundException('Community not found');
+    if (!c || !c.members.some((m) => m.userId === userId))
+      throw new NotFoundException('Community not found');
     return c;
   }
 
   private async view(c: CommunityDoc, userId: string, req: Request): Promise<Community> {
-    const users = await UserModel.find({ _id: { $in: c.members.map((m) => m.userId) } }, { name: 1, avatarUrl: 1, username: 1 }).lean();
+    const users = await UserModel.find(
+      { _id: { $in: c.members.map((m) => m.userId) } },
+      { name: 1, avatarUrl: 1, username: 1 },
+    ).lean();
     const byId = new Map(users.map((u) => [u._id, u]));
     const me = c.members.find((m) => m.userId === userId);
     const unread = me
-      ? await CommunityPostModel.countDocuments({ communityId: c._id, deletedAt: null, authorId: { $ne: userId }, createdAt: { $gt: me.lastSeenAt ?? me.joinedAt } })
+      ? await CommunityPostModel.countDocuments({
+          communityId: c._id,
+          deletedAt: null,
+          authorId: { $ne: userId },
+          createdAt: { $gt: me.lastSeenAt ?? me.joinedAt },
+        })
       : 0;
     return {
       id: c._id,
@@ -67,14 +95,20 @@ export class CommunityController {
 
   @Post('communities')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async create(@CurrentUser() u: AuthedUser, @Req() req: Request, @Body(new ZodPipe(CommunityCreateSchema)) b: z.infer<typeof CommunityCreateSchema>) {
+  async create(
+    @CurrentUser() u: AuthedUser,
+    @Req() req: Request,
+    @Body(new ZodPipe(CommunityCreateSchema)) b: z.infer<typeof CommunityCreateSchema>,
+  ) {
     const now = Date.now();
     const doc: CommunityDoc = {
       _id: uuidv7(),
       name: b.name,
       course: b.course,
       ownerId: u.userId,
-      members: [{ userId: u.userId, role: 'owner', joinedAt: now, autoSave: false, autoSaveSince: null }],
+      members: [
+        { userId: u.userId, role: 'owner', joinedAt: now, autoSave: false, autoSaveSince: null },
+      ],
       inviteToken: token(),
       createdAt: now,
       updatedAt: now,
@@ -87,7 +121,10 @@ export class CommunityController {
 
   @Get('communities')
   async mine(@CurrentUser() u: AuthedUser, @Req() req: Request): Promise<Community[]> {
-    const rows = await CommunityModel.find({ 'members.userId': u.userId, deletedAt: null }).sort({ updatedAt: -1 }).limit(100).lean();
+    const rows = await CommunityModel.find({ 'members.userId': u.userId, deletedAt: null })
+      .sort({ updatedAt: -1 })
+      .limit(100)
+      .lean();
     return Promise.all(rows.map((c) => this.view(c, u.userId, req)));
   }
 
@@ -110,16 +147,29 @@ export class CommunityController {
   @Post('communities/join')
   @HttpCode(200)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async join(@CurrentUser() u: AuthedUser, @Req() req: Request, @Body(new ZodPipe(CommunityJoinSchema)) b: z.infer<typeof CommunityJoinSchema>) {
+  async join(
+    @CurrentUser() u: AuthedUser,
+    @Req() req: Request,
+    @Body(new ZodPipe(CommunityJoinSchema)) b: z.infer<typeof CommunityJoinSchema>,
+  ) {
     const c = await CommunityModel.findOneAndUpdate(
       { inviteToken: b.token, deletedAt: null, 'members.userId': { $ne: u.userId } },
       {
-        $push: { members: { userId: u.userId, role: 'member', joinedAt: Date.now(), autoSave: !!b.autoSave, autoSaveSince: b.autoSave ? Date.now() : null } },
+        $push: {
+          members: {
+            userId: u.userId,
+            role: 'member',
+            joinedAt: Date.now(),
+            autoSave: !!b.autoSave,
+            autoSaveSince: b.autoSave ? Date.now() : null,
+          },
+        },
         $set: { updatedAt: Date.now() },
       },
       { new: true },
     ).lean();
-    const doc = c ?? (await CommunityModel.findOne({ inviteToken: b.token, deletedAt: null }).lean());
+    const doc =
+      c ?? (await CommunityModel.findOne({ inviteToken: b.token, deletedAt: null }).lean());
     if (!doc) throw new NotFoundException('This invite expired or was reset.');
     return this.view(doc, u.userId, req);
   }
@@ -131,33 +181,69 @@ export class CommunityController {
     const shared = new Map<string, Colleague['communities']>();
     for (const c of coms)
       for (const m of c.members)
-        if (m.userId !== u.userId) shared.set(m.userId, [...(shared.get(m.userId) ?? []), { id: c._id, name: c.name, course: c.course }]);
-    const users = await UserModel.find({ _id: { $in: [...shared.keys()] } }, { name: 1, avatarUrl: 1, username: 1 }).lean();
+        if (m.userId !== u.userId)
+          shared.set(m.userId, [
+            ...(shared.get(m.userId) ?? []),
+            { id: c._id, name: c.name, course: c.course },
+          ]);
+    const users = await UserModel.find(
+      { _id: { $in: [...shared.keys()] } },
+      { name: 1, avatarUrl: 1, username: 1 },
+    ).lean();
     return users
-      .map((x) => ({ id: x._id, name: x.name || 'Member', username: x.username ?? null, avatarUrl: x.avatarUrl ?? null, communities: shared.get(x._id) ?? [] }))
+      .map((x) => ({
+        id: x._id,
+        name: x.name || 'Member',
+        username: x.username ?? null,
+        avatarUrl: x.avatarUrl ?? null,
+        communities: shared.get(x._id) ?? [],
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** Others' posts in my communities since `since` (ms) — the app turns them into notifications. */
   @Get('communities/activity')
-  async activity(@CurrentUser() u: AuthedUser, @Query('since') since?: string): Promise<CommunityActivity> {
+  async activity(
+    @CurrentUser() u: AuthedUser,
+    @Query('since') since?: string,
+  ): Promise<CommunityActivity> {
     const now = Date.now();
     const from = since && /^\d+$/.test(since) ? Number(since) : now;
     const coms = await CommunityModel.find({ 'members.userId': u.userId, deletedAt: null }).lean();
     if (!coms.length) return { posts: [], now };
     const byId = new Map(coms.map((c) => [c._id, c]));
-    const rows = await CommunityPostModel.find({ communityId: { $in: [...byId.keys()] }, deletedAt: null, authorId: { $ne: u.userId }, createdAt: { $gt: from, $lte: now } })
+    const rows = await CommunityPostModel.find({
+      communityId: { $in: [...byId.keys()] },
+      deletedAt: null,
+      authorId: { $ne: u.userId },
+      createdAt: { $gt: from, $lte: now },
+    })
       .sort({ createdAt: 1 })
       .limit(30)
       .lean();
-    const names = new Map((await UserModel.find({ _id: { $in: [...new Set(rows.map((r) => r.authorId))] } }, { name: 1 }).lean()).map((x) => [x._id, x.name]));
+    const names = new Map(
+      (
+        await UserModel.find(
+          { _id: { $in: [...new Set(rows.map((r) => r.authorId))] } },
+          { name: 1 },
+        ).lean()
+      ).map((x) => [x._id, x.name]),
+    );
     return {
       now,
       posts: rows.map((p) => {
         const c = byId.get(p.communityId)!;
         const me = c.members.find((m) => m.userId === u.userId);
-        const autoSavedForMe = !!p.autoSave && p.authorId === c.ownerId && !!me?.autoSave && p.createdAt >= (me.autoSaveSince ?? me.joinedAt);
-        return { ...toPost(p, u.userId, names.get(p.authorId) ?? 'Member'), communityName: c.name, autoSavedForMe };
+        const autoSavedForMe =
+          !!p.autoSave &&
+          p.authorId === c.ownerId &&
+          !!me?.autoSave &&
+          p.createdAt >= (me.autoSaveSince ?? me.joinedAt);
+        return {
+          ...toPost(p, u.userId, names.get(p.authorId) ?? 'Member'),
+          communityName: c.name,
+          autoSavedForMe,
+        };
       }),
     };
   }
@@ -168,7 +254,10 @@ export class CommunityController {
    */
   @Get('communities/auto-saves')
   async autoSaves(@CurrentUser() u: AuthedUser): Promise<CommunityPost[]> {
-    const coms = await CommunityModel.find({ deletedAt: null, members: { $elemMatch: { userId: u.userId, autoSave: true } } }).lean();
+    const coms = await CommunityModel.find({
+      deletedAt: null,
+      members: { $elemMatch: { userId: u.userId, autoSave: true } },
+    }).lean();
     const out: CommunityPost[] = [];
     for (const c of coms) {
       if (c.ownerId === u.userId) continue;
@@ -193,9 +282,17 @@ export class CommunityController {
 
   @Post('communities/auto-saves/ack')
   @HttpCode(204)
-  async ackAutoSaves(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(CommunityAckSchema)) b: z.infer<typeof CommunityAckSchema>) {
-    const mine = (await CommunityModel.find({ 'members.userId': u.userId }, { _id: 1 }).lean()).map((c) => c._id);
-    await CommunityPostModel.updateMany({ _id: { $in: b.ids }, communityId: { $in: mine } }, { $addToSet: { savedBy: u.userId } });
+  async ackAutoSaves(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(CommunityAckSchema)) b: z.infer<typeof CommunityAckSchema>,
+  ) {
+    const mine = (await CommunityModel.find({ 'members.userId': u.userId }, { _id: 1 }).lean()).map(
+      (c) => c._id,
+    );
+    await CommunityPostModel.updateMany(
+      { _id: { $in: b.ids }, communityId: { $in: mine } },
+      { $addToSet: { savedBy: u.userId } },
+    );
   }
 
   /** Opened the community: clears its unread badge (on every device). */
@@ -203,17 +300,30 @@ export class CommunityController {
   @HttpCode(204)
   async seen(@CurrentUser() u: AuthedUser, @Param('id') id: string) {
     await this.load(id, u.userId);
-    await CommunityModel.updateOne({ _id: id, 'members.userId': u.userId }, { $set: { 'members.$.lastSeenAt': Date.now() } });
+    await CommunityModel.updateOne(
+      { _id: id, 'members.userId': u.userId },
+      { $set: { 'members.$.lastSeenAt': Date.now() } },
+    );
   }
 
   /** My membership settings (auto-save the creator's posts). */
   @Post('communities/:id/me')
   @HttpCode(200)
-  async patchMe(@CurrentUser() u: AuthedUser, @Req() req: Request, @Param('id') id: string, @Body(new ZodPipe(CommunityMemberPatchSchema)) b: z.infer<typeof CommunityMemberPatchSchema>) {
+  async patchMe(
+    @CurrentUser() u: AuthedUser,
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body(new ZodPipe(CommunityMemberPatchSchema)) b: z.infer<typeof CommunityMemberPatchSchema>,
+  ) {
     await this.load(id, u.userId);
     const doc = await CommunityModel.findOneAndUpdate(
       { _id: id, 'members.userId': u.userId },
-      { $set: { 'members.$.autoSave': b.autoSave, 'members.$.autoSaveSince': b.autoSave ? Date.now() : null } },
+      {
+        $set: {
+          'members.$.autoSave': b.autoSave,
+          'members.$.autoSaveSince': b.autoSave ? Date.now() : null,
+        },
+      },
       { new: true },
     ).lean();
     return this.view(doc!, u.userId, req);
@@ -229,7 +339,9 @@ export class CommunityController {
   @HttpCode(204)
   async leave(@CurrentUser() u: AuthedUser, @Param('id') id: string) {
     const c = await this.load(id, u.userId);
-    const rest = c.members.filter((m) => m.userId !== u.userId).sort((a, b) => a.joinedAt - b.joinedAt);
+    const rest = c.members
+      .filter((m) => m.userId !== u.userId)
+      .sort((a, b) => a.joinedAt - b.joinedAt);
     if (!rest.length) {
       await CommunityModel.updateOne({ _id: id }, { $set: { deletedAt: Date.now() } });
       return;
@@ -237,7 +349,13 @@ export class CommunityController {
     const ownerId = c.ownerId === u.userId ? rest[0]!.userId : c.ownerId;
     await CommunityModel.updateOne(
       { _id: id },
-      { $set: { members: rest.map((m) => ({ ...m, role: m.userId === ownerId ? 'owner' : 'member' })), ownerId, updatedAt: Date.now() } },
+      {
+        $set: {
+          members: rest.map((m) => ({ ...m, role: m.userId === ownerId ? 'owner' : 'member' })),
+          ownerId,
+          updatedAt: Date.now(),
+        },
+      },
     );
   }
 
@@ -255,17 +373,28 @@ export class CommunityController {
   async resetInvite(@CurrentUser() u: AuthedUser, @Req() req: Request, @Param('id') id: string) {
     const c = await this.load(id, u.userId);
     if (c.ownerId !== u.userId) throw new ForbiddenException('Only the owner can reset the invite');
-    const doc = await CommunityModel.findOneAndUpdate({ _id: id }, { $set: { inviteToken: token(), updatedAt: Date.now() } }, { new: true }).lean();
+    const doc = await CommunityModel.findOneAndUpdate(
+      { _id: id },
+      { $set: { inviteToken: token(), updatedAt: Date.now() } },
+      { new: true },
+    ).lean();
     return this.view(doc!, u.userId, req);
   }
 
   @Get('communities/:id/posts')
-  async posts(@CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('before') before?: string): Promise<CommunityPost[]> {
+  async posts(
+    @CurrentUser() u: AuthedUser,
+    @Param('id') id: string,
+    @Query('before') before?: string,
+  ): Promise<CommunityPost[]> {
     await this.load(id, u.userId);
     const q: Record<string, unknown> = { communityId: id, deletedAt: null };
     if (before && /^\d+$/.test(before)) q.createdAt = { $lt: Number(before) };
     const rows = await CommunityPostModel.find(q).sort({ createdAt: -1 }).limit(PAGE).lean();
-    const users = await UserModel.find({ _id: { $in: [...new Set(rows.map((r) => r.authorId))] } }, { name: 1 }).lean();
+    const users = await UserModel.find(
+      { _id: { $in: [...new Set(rows.map((r) => r.authorId))] } },
+      { name: 1 },
+    ).lean();
     const names = new Map(users.map((x) => [x._id, x.name]));
     return rows.map((p) => toPost(p, u.userId, names.get(p.authorId) ?? 'Member'));
   }
@@ -315,19 +444,39 @@ export class CommunityController {
 
   @Delete('communities/:id/posts/:postId')
   @HttpCode(204)
-  async deletePost(@CurrentUser() u: AuthedUser, @Param('id') id: string, @Param('postId') postId: string) {
+  async deletePost(
+    @CurrentUser() u: AuthedUser,
+    @Param('id') id: string,
+    @Param('postId') postId: string,
+  ) {
     const c = await this.load(id, u.userId);
-    const p = await CommunityPostModel.findOne({ _id: postId, communityId: id, deletedAt: null }).lean();
+    const p = await CommunityPostModel.findOne({
+      _id: postId,
+      communityId: id,
+      deletedAt: null,
+    }).lean();
     if (!p) throw new NotFoundException();
-    if (p.authorId !== u.userId && c.ownerId !== u.userId) throw new ForbiddenException('Only the author or owner can remove it');
+    if (p.authorId !== u.userId && c.ownerId !== u.userId)
+      throw new ForbiddenException('Only the author or owner can remove it');
     await CommunityPostModel.updateOne({ _id: postId }, { $set: { deletedAt: Date.now() } });
   }
 
   @Get('communities/:id/posts/:postId/files/:fileId')
-  async file(@CurrentUser() u: AuthedUser, @Param('id') id: string, @Param('postId') postId: string, @Param('fileId') fileId: string) {
+  async file(
+    @CurrentUser() u: AuthedUser,
+    @Param('id') id: string,
+    @Param('postId') postId: string,
+    @Param('fileId') fileId: string,
+  ) {
     await this.load(id, u.userId);
-    const p = await CommunityPostModel.findOne({ _id: postId, communityId: id, deletedAt: null }).lean();
-    const files = ((p?.payload as { files?: { id: string }[] } | undefined)?.files ?? []).map((f) => f.id);
+    const p = await CommunityPostModel.findOne({
+      _id: postId,
+      communityId: id,
+      deletedAt: null,
+    }).lean();
+    const files = ((p?.payload as { files?: { id: string }[] } | undefined)?.files ?? []).map(
+      (f) => f.id,
+    );
     if (!p || !files.includes(fileId)) throw new NotFoundException();
     return sharedFileDownload(p.authorId, fileId);
   }
@@ -339,7 +488,10 @@ export class CommunityController {
   @Header('X-Robots-Tag', 'noindex')
   landing(@Param('token') t: string): string {
     const tok = ShareTokenSchema.safeParse(t).success ? t : '';
-    return landingHtml(tok ? `community/join/${tok}` : null, 'You’re invited to a course community on Duely. Open it in the app to join.');
+    return landingHtml(
+      tok ? `community/join/${tok}` : null,
+      'You’re invited to a course community on Duely. Open it in the app to join.',
+    );
   }
 }
 

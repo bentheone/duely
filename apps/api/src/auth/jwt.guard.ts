@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  type CanActivate,
+  type ExecutionContext,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ALLOW_PAT, IS_PUBLIC, type AuthedRequest } from '../common/http';
 import { TokensService } from './tokens.service';
@@ -20,7 +25,8 @@ export class JwtGuard implements CanActivate {
     if (!m) throw new UnauthorizedException();
     const token = m[1]!.trim();
     if (token.startsWith('duely_pat_')) {
-      if (!this.reflector.getAllAndOverride<boolean>(ALLOW_PAT, targets)) throw new UnauthorizedException();
+      if (!this.reflector.getAllAndOverride<boolean>(ALLOW_PAT, targets))
+        throw new UnauthorizedException();
       req.user = { userId: await this.tokens.verifyPat(token), via: 'pat' };
     } else {
       req.user = { userId: this.tokens.verifyAccess(token), via: 'jwt' };

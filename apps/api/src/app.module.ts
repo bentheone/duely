@@ -22,6 +22,7 @@ import {
   AdminController,
   FeedbackController,
 } from './access/access.controller';
+import { PasswordAuthController } from './auth/password.controller';
 import { MAILER, SmtpMailer } from './mail/mailer';
 import { ShareController } from './share/share.controller';
 import { CommunityController } from './community/community.controller';
@@ -62,6 +63,7 @@ export const DB_READY = Symbol('DB_READY');
     HealthController,
     PublicConfigController,
     AuthController,
+    PasswordAuthController,
     MeController,
     SyncController,
     IntegrationsController,

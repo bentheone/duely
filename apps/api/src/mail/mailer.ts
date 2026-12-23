@@ -41,11 +41,24 @@ export class SmtpMailer implements Mailer {
   }
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 /** Minimal branded email: white, ink text, one dark pill button — matches the app (§11). */
-export function brandedEmail(opts: { title: string; lines: string[]; button?: { label: string; url: string } }): string {
-  const lines = opts.lines.map((l) => `<p style="margin:0 0 14px;font-size:16px;line-height:24px;color:#111317">${esc(l)}</p>`).join('');
+export function brandedEmail(opts: {
+  title: string;
+  lines: string[];
+  button?: { label: string; url: string };
+}): string {
+  const lines = opts.lines
+    .map(
+      (l) =>
+        `<p style="margin:0 0 14px;font-size:16px;line-height:24px;color:#111317">${esc(l)}</p>`,
+    )
+    .join('');
   const button = opts.button
     ? `<p style="margin:24px 0 0"><a href="${esc(opts.button.url)}" style="display:inline-block;background:#111317;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 26px;border-radius:28px">${esc(opts.button.label)}</a></p>`
     : '';

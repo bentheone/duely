@@ -148,7 +148,13 @@ export const GroupInfoSchema = z.object({
   chatLink: z.string().max(2000).nullable().optional(),
 });
 
-export const AssignmentStatus = z.enum(['not_started', 'in_progress', 'done', 'submitted', 'graded']);
+export const AssignmentStatus = z.enum([
+  'not_started',
+  'in_progress',
+  'done',
+  'submitted',
+  'graded',
+]);
 export const Submission = z.enum(['moodle', 'email', 'printed', 'in_class', 'other']);
 
 export const AssignmentSchema = z.object({
@@ -230,7 +236,19 @@ export const MissedCheckLogSchema = z.object({
   at: ms,
 });
 
-export const LECTURE_BLOCK_TYPES = ['p', 'h1', 'h2', 'bullet', 'number', 'check', 'quote', 'research', 'image', 'file', 'audio'] as const;
+export const LECTURE_BLOCK_TYPES = [
+  'p',
+  'h1',
+  'h2',
+  'bullet',
+  'number',
+  'check',
+  'quote',
+  'research',
+  'image',
+  'file',
+  'audio',
+] as const;
 export const LectureBlockSchema = z.object({
   id,
   type: z.enum(LECTURE_BLOCK_TYPES),
@@ -296,7 +314,11 @@ export const PlannerRequestSchema = z
   .object({
     assignmentId: id.optional(),
     examId: id.optional(),
-    totalMinutes: z.number().int().min(15).max(60 * 40),
+    totalMinutes: z
+      .number()
+      .int()
+      .min(15)
+      .max(60 * 40),
     before: ms.optional(),
   })
   .refine((v) => !!v.assignmentId !== !!v.examId, 'Give exactly one of assignmentId or examId');
@@ -349,6 +371,29 @@ export const AuthGoogleSchema = z
   });
 export const RefreshSchema = z.object({ refreshToken: z.string().min(10) });
 
+// ---- Email and password sign-in (for people who don't want Google, or can't use it yet) ----
+export const PASSWORD_MIN = 8;
+const emailField = z.string().trim().toLowerCase().email().max(254);
+const passwordField = z
+  .string()
+  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`)
+  .max(200);
+export const AuthEmailRegisterSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: emailField,
+  password: passwordField,
+  timezone: z.string().optional(),
+});
+export const AuthEmailLoginSchema = z.object({
+  email: emailField,
+  password: z.string().min(1).max(200),
+});
+export const PasswordForgotSchema = z.object({ email: emailField });
+export const PasswordResetSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordField,
+});
+
 // ---- Access requests (people Google blocks while the OAuth app is in Testing) ----
 export const AccessRequestBodySchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -380,8 +425,14 @@ export const CommunityCourseSchema = z.object({
   title: z.string().trim().max(200),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
 });
-export const CommunityCreateSchema = z.object({ name: z.string().trim().min(2).max(80), course: CommunityCourseSchema });
-export const CommunityJoinSchema = z.object({ token: ShareTokenSchema, autoSave: z.boolean().optional() });
+export const CommunityCreateSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  course: CommunityCourseSchema,
+});
+export const CommunityJoinSchema = z.object({
+  token: ShareTokenSchema,
+  autoSave: z.boolean().optional(),
+});
 export const CommunityMemberPatchSchema = z.object({ autoSave: z.boolean() });
 export const CommunityAckSchema = z.object({ ids: z.array(z.string().max(64)).max(100) });
 /** autoSave: the creator asks members' apps to save it for them (members who opted in). */

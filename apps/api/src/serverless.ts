@@ -11,7 +11,12 @@ export function configureApp(app: INestApplication): INestApplication {
   const origins = webOrigins();
   app.enableCors(
     origins.length
-      ? { origin: origins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }
+      ? {
+          origin: origins,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+          allowedHeaders: ['Authorization', 'Content-Type'],
+          maxAge: 600,
+        }
       : { origin: false },
   );
   app.enableShutdownHooks();

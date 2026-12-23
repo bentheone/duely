@@ -1,6 +1,20 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Put } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { z } from 'zod';
-import { CalendarDecisionsBodySchema, CalendarsPutSchema, type CalendarListItem, type CalendarScanResult } from '@duely/shared';
+import {
+  CalendarDecisionsBodySchema,
+  CalendarsPutSchema,
+  type CalendarListItem,
+  type CalendarScanResult,
+} from '@duely/shared';
 import { CurrentUser, ZodPipe, type AuthedUser } from '../common/http';
 import { encrypt } from '../common/crypto';
 import { IntegrationAccountModel } from '../db/models';
@@ -9,7 +23,10 @@ import { GoogleSyncService, DUELY_CALENDAR_NAME } from './google-sync.service';
 import { allowedRedirectUri } from '../auth/web-redirect';
 
 const SyncBody = z.object({ force: z.boolean().optional() }).default({});
-const CodeBody = z.object({ serverAuthCode: z.string().min(4), redirectUri: z.string().url().max(300).optional() });
+const CodeBody = z.object({
+  serverAuthCode: z.string().min(4),
+  redirectUri: z.string().url().max(300).optional(),
+});
 
 @Controller('integrations/google')
 export class IntegrationsController {
@@ -28,7 +45,9 @@ export class IntegrationsController {
   async calendars(@CurrentUser() u: AuthedUser): Promise<CalendarListItem[]> {
     const acc = await this.acc(u.userId);
     const list = await this.google.api(acc).listCalendars();
-    const busyDefault = acc.calendarsConfigured ? acc.busyCalendarIds : list.filter((c) => c.primary).map((c) => c.id);
+    const busyDefault = acc.calendarsConfigured
+      ? acc.busyCalendarIds
+      : list.filter((c) => c.primary).map((c) => c.id);
     return list
       .filter((c) => c.id !== acc.duelyCalendarId && c.summary !== DUELY_CALENDAR_NAME)
       .map((c) => ({
@@ -46,7 +65,13 @@ export class IntegrationsController {
     await this.acc(u.userId);
     await IntegrationAccountModel.updateOne(
       { userId: u.userId },
-      { $set: { timetableCalendarIds: b.timetableCalendarIds, busyCalendarIds: b.busyCalendarIds, calendarsConfigured: true } },
+      {
+        $set: {
+          timetableCalendarIds: b.timetableCalendarIds,
+          busyCalendarIds: b.busyCalendarIds,
+          calendarsConfigured: true,
+        },
+      },
     );
     return { ok: true };
   }
@@ -78,10 +103,18 @@ export class IntegrationsController {
   /** Incremental consent (e.g. drive.file): the device sends the new serverAuthCode. */
   @Post('code')
   @HttpCode(200)
-  async code(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(CodeBody)) b: z.infer<typeof CodeBody>) {
+  async code(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(CodeBody)) b: z.infer<typeof CodeBody>,
+  ) {
     const acc = await IntegrationAccountModel.findOne({ userId: u.userId }).lean();
-    const ex = await this.identity.exchangeCode(b.serverAuthCode, b.redirectUri ? allowedRedirectUri(b.redirectUri) : undefined);
-    const set: Record<string, unknown> = { scopes: [...new Set([...(acc?.scopes ?? []), ...ex.scopes])] };
+    const ex = await this.identity.exchangeCode(
+      b.serverAuthCode,
+      b.redirectUri ? allowedRedirectUri(b.redirectUri) : undefined,
+    );
+    const set: Record<string, unknown> = {
+      scopes: [...new Set([...(acc?.scopes ?? []), ...ex.scopes])],
+    };
     if (ex.refreshToken) set.refreshTokenEnc = encrypt(ex.refreshToken);
     await IntegrationAccountModel.updateOne({ userId: u.userId }, { $set: set });
     return { scopes: set.scopes };

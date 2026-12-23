@@ -36,7 +36,12 @@ import {
 } from '../db/models';
 import { sha1 } from '../common/crypto';
 import { DUELY_SOURCE } from '../sync/schedule';
-import { GOOGLE_API_FACTORY, type GEvent, type GoogleApi, type GoogleApiFactory } from './google.client';
+import {
+  GOOGLE_API_FACTORY,
+  type GEvent,
+  type GoogleApi,
+  type GoogleApiFactory,
+} from './google.client';
 
 export const DUELY_CALENDAR_NAME = 'Duely';
 export const TASK_LIST_NAME = 'School';
@@ -79,7 +84,9 @@ export class GoogleSyncService {
     const user = await UserModel.findById(userId).lean();
     const tz = user?.timezone ?? 'Africa/Kigali';
     const api = this.api(acc);
-    const courses = (await CourseModel.find({ userId, deletedAt: null }).lean()).map((c) => rec<Course>(c));
+    const courses = (await CourseModel.find({ userId, deletedAt: null }).lean()).map((c) =>
+      rec<Course>(c),
+    );
 
     await this.syncTimetable(userId, acc, api, courses, summary);
     await this.syncDuelyCalendar(userId, acc, api, courses, tz, summary);
@@ -101,18 +108,26 @@ export class GoogleSyncService {
   ): Promise<void> {
     const decisions = new Map((acc.calendarDecisions ?? []).map((d) => [d.key, d]));
     // Events the user filed as classes from the Duely calendar count as timetable too.
-    const duelyClasses = acc.duelyCalendarId && [...decisions.values()].some((d) => d.as === 'class');
+    const duelyClasses =
+      acc.duelyCalendarId && [...decisions.values()].some((d) => d.as === 'class');
     const calendars = [...acc.timetableCalendarIds];
-    if (duelyClasses && !calendars.includes(acc.duelyCalendarId!)) calendars.push(acc.duelyCalendarId!);
+    if (duelyClasses && !calendars.includes(acc.duelyCalendarId!))
+      calendars.push(acc.duelyCalendarId!);
     if (!calendars.length) return;
-    const activeCourses = new Map(courses.filter((c) => c.status === 'active' && !c.deletedAt).map((c) => [c.id, c]));
+    const activeCourses = new Map(
+      courses.filter((c) => c.status === 'active' && !c.deletedAt).map((c) => [c.id, c]),
+    );
     const now = Date.now();
     const from = now - DAY; // keep today's earlier classes for the Today screen
     const to = now + CLASS_SESSION_HORIZON_DAYS * DAY;
     const seen = new Set<string>();
     const unmatched = new Map<string, GoogleSyncSummary['unmatchedEvents'][number]>();
     // Class times typed into Duely (sourceCalendarId 'duely') aren't Google's to delete.
-    const existing = await ClassSessionModel.find({ userId, deletedAt: null, sourceCalendarId: { $ne: DUELY_SOURCE } }).lean();
+    const existing = await ClassSessionModel.find({
+      userId,
+      deletedAt: null,
+      sourceCalendarId: { $ne: DUELY_SOURCE },
+    }).lean();
     const byEvent = new Map(existing.map((e) => [String(e.googleEventId), rec<ClassSession>(e)]));
 
     for (const calId of calendars) {
@@ -125,12 +140,25 @@ export class GoogleSyncService {
         // Filed as an exam / study time / assignment: not a class (no alarm, no lecture prompt).
         if (decision && decision.as !== 'class' && decision.as !== 'ignore') continue;
         if (onlyDecided && decision?.as !== 'class') continue;
-        const chosen = decision?.as === 'class' && decision.courseId ? activeCourses.get(decision.courseId) : undefined;
-        const course = chosen ?? matchCourse({ title: ev.summary, description: ev.description, location: ev.location }, courses);
+        const chosen =
+          decision?.as === 'class' && decision.courseId
+            ? activeCourses.get(decision.courseId)
+            : undefined;
+        const course =
+          chosen ??
+          matchCourse(
+            { title: ev.summary, description: ev.description, location: ev.location },
+            courses,
+          );
         if (!course) {
           if (decision) continue;
           if (!unmatched.has(key) && ev.summary)
-            unmatched.set(key, { eventId: key, title: ev.summary, calendarId: calId, recurring: !!ev.recurringEventId });
+            unmatched.set(key, {
+              eventId: key,
+              title: ev.summary,
+              calendarId: calId,
+              recurring: !!ev.recurringEventId,
+            });
           continue;
         }
         seen.add(ev.id);
@@ -167,7 +195,11 @@ export class GoogleSyncService {
 
   // ---------- Duely calendar ↔ Sessions ----------
 
-  async ensureDuelyCalendar(acc: IntegrationAccountDoc, api: GoogleApi, tz: string): Promise<string> {
+  async ensureDuelyCalendar(
+    acc: IntegrationAccountDoc,
+    api: GoogleApi,
+    tz: string,
+  ): Promise<string> {
     if (acc.duelyCalendarId) return acc.duelyCalendarId;
     const existing = (await api.listCalendars()).find((c) => c.summary === DUELY_CALENDAR_NAME);
     const id = existing?.id ?? (await api.createCalendar(DUELY_CALENDAR_NAME, tz));
@@ -197,7 +229,10 @@ export class GoogleSyncService {
       if (!s || !s.id) continue;
       if (ev.status === 'cancelled') {
         if (!s.deletedAt) {
-          await serverUpdate('sessions', userId, s.id, { deletedAt: Date.now(), googleEventId: null });
+          await serverUpdate('sessions', userId, s.id, {
+            deletedAt: Date.now(),
+            googleEventId: null,
+          });
           summary.sessionsPulled++;
         }
         continue;
@@ -217,7 +252,10 @@ export class GoogleSyncService {
     const sessions = (
       await SessionModel.find({
         userId,
-        $or: [{ googleEventId: { $in: [null, undefined] }, status: 'confirmed', deletedAt: null }, { updatedAt: { $gt: since } }],
+        $or: [
+          { googleEventId: { $in: [null, undefined] }, status: 'confirmed', deletedAt: null },
+          { updatedAt: { $gt: since } },
+        ],
       }).lean()
     ).map((s) => rec<Session>(s));
     const courseById = new Map(courses.map((c) => [c.id, c]));
@@ -236,7 +274,11 @@ export class GoogleSyncService {
       const course = await this.courseForSession(userId, s, courseById);
       const ev: Omit<GEvent, 'id'> = {
         summary: course ? `${course.shortName} · ${s.title}` : s.title,
-        description: s.assignmentId ? `duely://assignment/${s.assignmentId}` : s.examId ? `duely://exam/${s.examId}` : null,
+        description: s.assignmentId
+          ? `duely://assignment/${s.assignmentId}`
+          : s.examId
+            ? `duely://exam/${s.examId}`
+            : null,
         start: s.start,
         end: s.end,
         colorId: course ? closestGoogleColorId(course.color) : null,
@@ -267,11 +309,16 @@ export class GoogleSyncService {
     const duelyCalId = await this.ensureDuelyCalendar(acc, api, tz);
     const from = Date.now();
     const to = from + SCAN_DAYS * DAY;
-    const courses = (await CourseModel.find({ userId, deletedAt: null, status: 'active' }).lean()).map((c) => rec<Course>(c));
+    const courses = (
+      await CourseModel.find({ userId, deletedAt: null, status: 'active' }).lean()
+    ).map((c) => rec<Course>(c));
     const decided = new Set((acc.calendarDecisions ?? []).map((d) => d.key));
     const known = new Set<string>();
     for (const c of courses) for (const id of c.scheduleGoogleEventIds ?? []) known.add(id);
-    for (const s of await SessionModel.find({ userId, googleEventId: { $nin: [null, undefined] } }, { googleEventId: 1 }).lean())
+    for (const s of await SessionModel.find(
+      { userId, googleEventId: { $nin: [null, undefined] } },
+      { googleEventId: 1 },
+    ).lean())
       known.add(String(s.googleEventId));
     const names = new Map((await api.listCalendars()).map((c) => [c.id, c.summary]));
 
@@ -280,17 +327,27 @@ export class GoogleSyncService {
     for (const calId of calendars) {
       const fromDuely = calId === duelyCalId;
       for (const ev of await api.listEvents(calId, from, to)) {
-        if (ev.status === 'cancelled' || ev.start == null || ev.end == null || !ev.summary?.trim()) continue;
-        if (ev.duelySessionId || known.has(ev.id) || (ev.recurringEventId && known.has(ev.recurringEventId))) continue;
+        if (ev.status === 'cancelled' || ev.start == null || ev.end == null || !ev.summary?.trim())
+          continue;
+        if (
+          ev.duelySessionId ||
+          known.has(ev.id) ||
+          (ev.recurringEventId && known.has(ev.recurringEventId))
+        )
+          continue;
         const key = ev.recurringEventId ?? ev.id;
         if (decided.has(key)) continue;
-        const course = matchCourse({ title: ev.summary, description: ev.description, location: ev.location }, courses);
+        const course = matchCourse(
+          { title: ev.summary, description: ev.description, location: ev.location },
+          courses,
+        );
         const guess = guessEventKind({ title: ev.summary, description: ev.description }, !!course);
         // Timetable calendars are already read as classes: only ask about what looks like something else.
         if (!fromDuely && (guess.kind === 'class' || guess.kind === 'ignore')) continue;
         const item = items.get(key);
         if (item) {
-          if (item.occurrences.length < 60) item.occurrences.push({ eventId: ev.id, start: ev.start, end: ev.end });
+          if (item.occurrences.length < 60)
+            item.occurrences.push({ eventId: ev.id, start: ev.start, end: ev.end });
           continue;
         }
         items.set(key, {
@@ -308,7 +365,11 @@ export class GoogleSyncService {
       }
     }
     for (const it of items.values()) it.occurrences.sort((a, b) => a.start - b.start);
-    return { items: [...items.values()].sort((a, b) => a.occurrences[0]!.start - b.occurrences[0]!.start), from, to };
+    return {
+      items: [...items.values()].sort((a, b) => a.occurrences[0]!.start - b.occurrences[0]!.start),
+      from,
+      to,
+    };
   }
 
   /** Remembers the answers so the same events aren't asked again, and so classes/exams sort correctly on sync. */
@@ -316,29 +377,57 @@ export class GoogleSyncService {
     const acc = await this.account(userId);
     if (!acc) throw new Error('google-not-connected');
     const merged = new Map((acc.calendarDecisions ?? []).map((d) => [d.key, d]));
-    for (const d of decisions) merged.set(d.key, { key: d.key, as: d.as, courseId: d.courseId ?? null });
+    for (const d of decisions)
+      merged.set(d.key, { key: d.key, as: d.as, courseId: d.courseId ?? null });
     const list = [...merged.values()].slice(-MAX_DECISIONS);
     // Forces the next sync so filed classes / exams take effect right away.
-    await IntegrationAccountModel.updateOne({ _id: acc._id }, { $set: { calendarDecisions: list, lastSyncAt: null } });
+    await IntegrationAccountModel.updateOne(
+      { _id: acc._id },
+      { $set: { calendarDecisions: list, lastSyncAt: null } },
+    );
     return { saved: decisions.length };
   }
 
   // ---------- Course class times → recurring events on the Duely calendar ----------
 
-  async syncCourseSchedules(userId: string, acc: IntegrationAccountDoc, api: GoogleApi, courses: Course[], tz: string): Promise<void> {
+  async syncCourseSchedules(
+    userId: string,
+    acc: IntegrationAccountDoc,
+    api: GoogleApi,
+    courses: Course[],
+    tz: string,
+  ): Promise<void> {
     const relevant = courses.filter((c) => c.scheduleToGoogle || c.scheduleGoogleEventIds?.length);
     if (!relevant.length) return;
     const calId = await this.ensureDuelyCalendar(acc, api, tz);
     const semesters = new Map(
-      (await SemesterModel.find({ userId, deletedAt: null }).lean()).map((s) => [String(s._id), s as unknown as { startsOn: string; endsOn: string }]),
+      (await SemesterModel.find({ userId, deletedAt: null }).lean()).map((s) => [
+        String(s._id),
+        s as unknown as { startsOn: string; endsOn: string },
+      ]),
     );
     for (const c of relevant) {
       const sem = semesters.get(c.semesterId);
       const slots = c.schedule ?? [];
-      const want = !!c.scheduleToGoogle && !c.deletedAt && c.status === 'active' && slots.length > 0 && !!sem;
-      const hash = want ? sha1(JSON.stringify([slots, sem!.startsOn, sem!.endsOn, c.shortName, c.room, c.color, c.scheduleRev ?? 0, tz])) : null;
+      const want =
+        !!c.scheduleToGoogle && !c.deletedAt && c.status === 'active' && slots.length > 0 && !!sem;
+      const hash = want
+        ? sha1(
+            JSON.stringify([
+              slots,
+              sem!.startsOn,
+              sem!.endsOn,
+              c.shortName,
+              c.room,
+              c.color,
+              c.scheduleRev ?? 0,
+              tz,
+            ]),
+          )
+        : null;
       if (hash === (c.scheduleGoogleHash ?? null)) continue;
-      for (const id of c.scheduleGoogleEventIds ?? []) await api.deleteEvent(calId, id).catch(() => undefined);
+      for (const id of c.scheduleGoogleEventIds ?? [])
+        await api.deleteEvent(calId, id).catch(() => undefined);
       const ids: string[] = [];
       if (want) {
         const now = Date.now();
@@ -367,11 +456,18 @@ export class GoogleSyncService {
           ids.push(ev.id);
         }
       }
-      await serverUpdate('courses', userId, c.id, { scheduleGoogleEventIds: ids, scheduleGoogleHash: hash });
+      await serverUpdate('courses', userId, c.id, {
+        scheduleGoogleEventIds: ids,
+        scheduleGoogleHash: hash,
+      });
     }
   }
 
-  private async courseForSession(userId: string, s: Session, courseById: Map<string, Course>): Promise<Course | null> {
+  private async courseForSession(
+    userId: string,
+    s: Session,
+    courseById: Map<string, Course>,
+  ): Promise<Course | null> {
     if (s.assignmentId) {
       const a = await AssignmentModel.findOne({ _id: s.assignmentId, userId }).lean();
       return a ? (courseById.get(String(a.courseId)) ?? null) : null;
@@ -489,11 +585,16 @@ export class GoogleSyncService {
     const subs = (
       await SubtaskModel.find({
         userId,
-        $or: [{ googleTaskId: { $in: [null, undefined] }, deletedAt: null }, { updatedAt: { $gt: since } }],
+        $or: [
+          { googleTaskId: { $in: [null, undefined] }, deletedAt: null },
+          { updatedAt: { $gt: since } },
+        ],
       }).lean()
     ).map((s) => rec<Subtask>(s));
     for (const s of subs) {
-      const parent = rec<Assignment>(await AssignmentModel.findOne({ _id: s.assignmentId, userId }).lean());
+      const parent = rec<Assignment>(
+        await AssignmentModel.findOne({ _id: s.assignmentId, userId }).lean(),
+      );
       if (s.deletedAt || !parent?.id || parent.deletedAt) {
         if (s.googleTaskId) {
           await api.deleteTask(listId, s.googleTaskId);
@@ -504,7 +605,13 @@ export class GoogleSyncService {
       if (!parent.googleTaskId || !active.has(parent.courseId)) continue;
       const fields = {
         title: s.title,
-        due: s.dueAt ? GoogleSyncService.taskFields({ ...parent, dueAt: s.dueAt }, active.get(parent.courseId)!, tz).due : null,
+        due: s.dueAt
+          ? GoogleSyncService.taskFields(
+              { ...parent, dueAt: s.dueAt },
+              active.get(parent.courseId)!,
+              tz,
+            ).due
+          : null,
         notes: s.dueAt ? `Due ${formatHHMM(s.dueAt, tz)}` : null,
         status: s.done ? 'completed' : 'needsAction',
       };
@@ -518,6 +625,5 @@ export class GoogleSyncService {
     }
   }
 }
-
 
 const isoNoon = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12);

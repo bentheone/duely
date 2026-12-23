@@ -21,7 +21,12 @@ const semester = (id = uuidv7(), t = Date.now()) => ({
   endsOn: '2026-12-20',
   status: 'active',
 });
-const course = (id: string, semesterId: string, t = Date.now(), extra: Record<string, unknown> = {}) => ({
+const course = (
+  id: string,
+  semesterId: string,
+  t = Date.now(),
+  extra: Record<string, unknown> = {},
+) => ({
   ...base(id, t),
   semesterId,
   code: 'INSY 8311',
@@ -32,7 +37,13 @@ const course = (id: string, semesterId: string, t = Date.now(), extra: Record<st
   matchRules: ['insy8311', 'pl/sql'],
   ...extra,
 });
-const assignment = (id: string, courseId: string, semesterId: string, t = Date.now(), extra: Record<string, unknown> = {}) => ({
+const assignment = (
+  id: string,
+  courseId: string,
+  semesterId: string,
+  t = Date.now(),
+  extra: Record<string, unknown> = {},
+) => ({
   ...base(id, t),
   courseId,
   semesterId,
@@ -70,7 +81,11 @@ describe('auth', () => {
     expect(acc!.refreshTokenEnc).toBeTruthy();
     expect(acc!.refreshTokenEnc).not.toContain('google-refresh');
     expect(decrypt(acc!.refreshTokenEnc!)).toBe('google-refresh');
-    const me = await ctx.http().get('/me').set('Authorization', `Bearer ${t.accessToken}`).expect(200);
+    const me = await ctx
+      .http()
+      .get('/me')
+      .set('Authorization', `Bearer ${t.accessToken}`)
+      .expect(200);
     expect(me.body.user.timezone).toBe('Africa/Kigali');
     expect(me.body.user.settings.alarm.leadMinutes).toBe(30);
     expect(me.body.google.connected).toBe(true);
@@ -86,19 +101,31 @@ describe('auth', () => {
     const r = await ctx
       .http()
       .post('/auth/google')
-      .send({ serverAuthCode: 'webuser', redirectUri: 'http://localhost:51735/oauth-callback', timezone: 'Africa/Kigali' })
+      .send({
+        serverAuthCode: 'webuser',
+        redirectUri: 'http://localhost:51735/oauth-callback',
+        timezone: 'Africa/Kigali',
+      })
       .expect(200);
     expect(r.body.user.email).toBe('webuser@example.com');
     expect(r.body.google.connected).toBe(true);
     // No redirect URI, or one outside WEB_ORIGINS, is refused.
     await ctx.http().post('/auth/google').send({ serverAuthCode: 'webuser' }).expect(400);
-    await ctx.http().post('/auth/google').send({ serverAuthCode: 'webuser', redirectUri: 'https://evil.test/oauth-callback' }).expect(400);
+    await ctx
+      .http()
+      .post('/auth/google')
+      .send({ serverAuthCode: 'webuser', redirectUri: 'https://evil.test/oauth-callback' })
+      .expect(400);
     delete process.env.WEB_ORIGINS;
   });
 
   test('refresh rotation + reuse detection revokes the family', async () => {
     const t = await ctx.signIn('auth2');
-    const r1 = await ctx.http().post('/auth/refresh').send({ refreshToken: t.refreshToken }).expect(200);
+    const r1 = await ctx
+      .http()
+      .post('/auth/refresh')
+      .send({ refreshToken: t.refreshToken })
+      .expect(200);
     expect(r1.body.refreshToken).not.toBe(t.refreshToken);
     // Reusing the old token → 401, and the new one is revoked too.
     await ctx.http().post('/auth/refresh').send({ refreshToken: t.refreshToken }).expect(401);
@@ -122,7 +149,12 @@ describe('auth', () => {
     expect(r.body.settings.alarm.leadMinutes).toBe(20);
     expect(r.body.settings.alarm.snoozeMinutes).toBe(5);
     expect(r.body.activeSemesterId).toBe('sem1');
-    await ctx.http().patch('/me/settings').set('Authorization', `Bearer ${t.accessToken}`).send({ alarm: { leadMinutes: -5 } }).expect(400);
+    await ctx
+      .http()
+      .patch('/me/settings')
+      .set('Authorization', `Bearer ${t.accessToken}`)
+      .send({ alarm: { leadMinutes: -5 } })
+      .expect(400);
   });
 
   test('personal API tokens only work on export routes', async () => {
@@ -130,13 +162,21 @@ describe('auth', () => {
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const pat = await ctx.http().post('/auth/tokens').set(auth).send({ name: 'Mac' }).expect(201);
     expect(pat.body.token).toMatch(/^duely_pat_/);
-    await ctx.http().get('/export/reminders').set('Authorization', `Bearer ${pat.body.token}`).expect(200);
+    await ctx
+      .http()
+      .get('/export/reminders')
+      .set('Authorization', `Bearer ${pat.body.token}`)
+      .expect(200);
     await ctx.http().get('/me').set('Authorization', `Bearer ${pat.body.token}`).expect(401);
     const list = await ctx.http().get('/auth/tokens').set(auth).expect(200);
     expect(list.body).toHaveLength(1);
     expect(list.body[0].token).toBeUndefined();
     await ctx.http().delete(`/auth/tokens/${pat.body.id}`).set(auth).expect(204);
-    await ctx.http().get('/export/reminders').set('Authorization', `Bearer ${pat.body.token}`).expect(401);
+    await ctx
+      .http()
+      .get('/export/reminders')
+      .set('Authorization', `Bearer ${pat.body.token}`)
+      .expect(401);
   });
 });
 
@@ -150,14 +190,23 @@ describe('sync', () => {
       .http()
       .post('/sync/push')
       .set(auth)
-      .send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: c }] })
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: c },
+        ],
+      })
       .expect(200);
     expect(push.body.accepted).toEqual([sem.id, c.id]);
     const pull = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
     expect(pull.body.changes).toHaveLength(2);
     expect(pull.body.changes[1].record.userId).toBe(t.userId);
     expect(pull.body.maxRev).toBe(2);
-    const again = await ctx.http().get(`/sync/pull?since=${pull.body.maxRev}`).set(auth).expect(200);
+    const again = await ctx
+      .http()
+      .get(`/sync/pull?since=${pull.body.maxRev}`)
+      .set(auth)
+      .expect(200);
     expect(again.body.changes).toHaveLength(0);
   });
 
@@ -166,12 +215,21 @@ describe('sync', () => {
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const sem = semester(uuidv7(), 1000);
     const id = uuidv7();
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'courses', record: course(id, sem.id, 2000, { shortName: 'New' }) }] }).expect(200);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [{ table: 'courses', record: course(id, sem.id, 2000, { shortName: 'New' }) }],
+      })
+      .expect(200);
     const stale = await ctx
       .http()
       .post('/sync/push')
       .set(auth)
-      .send({ changes: [{ table: 'courses', record: course(id, sem.id, 1500, { shortName: 'Old' }) }] })
+      .send({
+        changes: [{ table: 'courses', record: course(id, sem.id, 1500, { shortName: 'Old' }) }],
+      })
       .expect(200);
     expect(stale.body.accepted).toEqual([]);
     expect(stale.body.conflicts[0].record.shortName).toBe('New');
@@ -179,7 +237,14 @@ describe('sync', () => {
       .http()
       .post('/sync/push')
       .set(auth)
-      .send({ changes: [{ table: 'courses', record: course(id, sem.id, 3000, { shortName: 'Newest', status: 'finished' }) }] })
+      .send({
+        changes: [
+          {
+            table: 'courses',
+            record: course(id, sem.id, 3000, { shortName: 'Newest', status: 'finished' }),
+          },
+        ],
+      })
       .expect(200);
     expect(newer.body.accepted).toEqual([id]);
   });
@@ -188,15 +253,26 @@ describe('sync', () => {
     const a = await ctx.signIn('sync3a');
     const b = await ctx.signIn('sync3b');
     const id = uuidv7();
-    await ctx.http().post('/sync/push').set({ Authorization: `Bearer ${a.accessToken}` }).send({ changes: [{ table: 'semesters', record: semester(id, 1000) }] }).expect(200);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set({ Authorization: `Bearer ${a.accessToken}` })
+      .send({ changes: [{ table: 'semesters', record: semester(id, 1000) }] })
+      .expect(200);
     const hijack = await ctx
       .http()
       .post('/sync/push')
       .set({ Authorization: `Bearer ${b.accessToken}` })
-      .send({ changes: [{ table: 'semesters', record: { ...semester(id, 9999), userId: a.userId } }] })
+      .send({
+        changes: [{ table: 'semesters', record: { ...semester(id, 9999), userId: a.userId } }],
+      })
       .expect(200);
     expect(hijack.body.rejected[0].id).toBe(id);
-    const pull = await ctx.http().get('/sync/pull?since=0').set({ Authorization: `Bearer ${b.accessToken}` }).expect(200);
+    const pull = await ctx
+      .http()
+      .get('/sync/pull?since=0')
+      .set({ Authorization: `Bearer ${b.accessToken}` })
+      .expect(200);
     expect(pull.body.changes).toHaveLength(0);
   });
 
@@ -221,8 +297,18 @@ describe('sync', () => {
     const t = await ctx.signIn('sync5');
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const sem = semester(uuidv7(), 1000);
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }] });
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: { ...sem, updatedAt: 2000, deletedAt: 2000 } }] });
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({ changes: [{ table: 'semesters', record: sem }] });
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [{ table: 'semesters', record: { ...sem, updatedAt: 2000, deletedAt: 2000 } }],
+      });
     const pull = await ctx.http().get('/sync/pull?since=1').set(auth).expect(200);
     expect(pull.body.changes[0].record.deletedAt).toBe(2000);
   });
@@ -237,19 +323,45 @@ describe('google sync (mocked googleapis)', () => {
     const day = 86400000;
     const now = Date.now();
     g.events.set('timetable@x', [
-      { id: 'e1', summary: 'INSY 8311 PL/SQL', location: 'GB6', start: now + day, end: now + day + 7200000, recurringEventId: 'r1' },
-      { id: 'e2', summary: 'Mystery seminar', start: now + day, end: now + day + 3600000, recurringEventId: 'r2' },
+      {
+        id: 'e1',
+        summary: 'INSY 8311 PL/SQL',
+        location: 'GB6',
+        start: now + day,
+        end: now + day + 7200000,
+        recurringEventId: 'r1',
+      },
+      {
+        id: 'e2',
+        summary: 'Mystery seminar',
+        start: now + day,
+        end: now + day + 3600000,
+        recurringEventId: 'r2',
+      },
     ]);
 
     const cals = await ctx.http().get('/integrations/google/calendars').set(auth).expect(200);
     expect(cals.body.find((c: { id: string }) => c.id === 'primary@x').busy).toBe(true);
-    await ctx.http().put('/integrations/google/calendars').set(auth).send({ timetableCalendarIds: ['timetable@x'], busyCalendarIds: ['primary@x'] }).expect(200);
+    await ctx
+      .http()
+      .put('/integrations/google/calendars')
+      .set(auth)
+      .send({ timetableCalendarIds: ['timetable@x'], busyCalendarIds: ['primary@x'] })
+      .expect(200);
 
     const sem = semester();
     const c = course(uuidv7(), sem.id);
     const a = assignment(uuidv7(), c.id, sem.id);
     const sub = { ...base(uuidv7()), assignmentId: a.id, title: 'Outline', done: false, order: 0 };
-    const sess = { ...base(uuidv7()), kind: 'work', assignmentId: a.id, title: 'Lab on cursors', start: now + 2 * day, end: now + 2 * day + 5400000, status: 'confirmed' };
+    const sess = {
+      ...base(uuidv7()),
+      kind: 'work',
+      assignmentId: a.id,
+      title: 'Lab on cursors',
+      start: now + 2 * day,
+      end: now + 2 * day + 5400000,
+      status: 'confirmed',
+    };
     await ctx
       .http()
       .post('/sync/push')
@@ -265,9 +377,16 @@ describe('google sync (mocked googleapis)', () => {
       })
       .expect(200);
 
-    const s1 = await ctx.http().post('/integrations/google/sync').set(auth).send({ force: true }).expect(200);
+    const s1 = await ctx
+      .http()
+      .post('/integrations/google/sync')
+      .set(auth)
+      .send({ force: true })
+      .expect(200);
     expect(s1.body.classSessions).toBe(1);
-    expect(s1.body.unmatchedEvents).toEqual([{ eventId: 'r2', title: 'Mystery seminar', calendarId: 'timetable@x', recurring: true }]);
+    expect(s1.body.unmatchedEvents).toEqual([
+      { eventId: 'r2', title: 'Mystery seminar', calendarId: 'timetable@x', recurring: true },
+    ]);
     expect(s1.body.sessionsWritten).toBe(1);
     expect(g.calls).toContain('createCalendar:Duely');
     expect(g.calls).toContain('insertEvent:PL/SQL · Lab on cursors');
@@ -289,7 +408,10 @@ describe('google sync (mocked googleapis)', () => {
     parentTask.updated = new Date(Date.now() + 60_000).toISOString();
     await ctx.http().post('/integrations/google/sync').set(auth).send({ force: true }).expect(200);
     const pull = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
-    const asg = pull.body.changes.find((ch: { table: string; record: { id: string } }) => ch.table === 'assignments' && ch.record.id === a.id);
+    const asg = pull.body.changes.find(
+      (ch: { table: string; record: { id: string } }) =>
+        ch.table === 'assignments' && ch.record.id === a.id,
+    );
     expect(asg.record.status).toBe('done');
     expect(asg.record.googleTaskId).toBe(parentTask.id);
     const cs = pull.body.changes.filter((ch: { table: string }) => ch.table === 'classSessions');
@@ -307,28 +429,80 @@ describe('google sync (mocked googleapis)', () => {
     const day = 86400000;
     const now = Date.now();
     g.calendars.push({ id: 'tt-scan@x', summary: 'Class timetable', primary: false });
-    await ctx.http().put('/integrations/google/calendars').set(auth).send({ timetableCalendarIds: ['tt-scan@x'], busyCalendarIds: [] }).expect(200);
+    await ctx
+      .http()
+      .put('/integrations/google/calendars')
+      .set(auth)
+      .send({ timetableCalendarIds: ['tt-scan@x'], busyCalendarIds: [] })
+      .expect(200);
     const sem = semester();
     const c = course(uuidv7(), sem.id);
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: c }] }).expect(200);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: c },
+        ],
+      })
+      .expect(200);
     g.events.set('tt-scan@x', [
-      { id: 'cls', summary: 'PL/SQL', start: now + day, end: now + day + 3600000, recurringEventId: 'rcls' },
-      { id: 'mid', summary: 'PL/SQL Midterm', location: 'GB6', start: now + 3 * day, end: now + 3 * day + 7200000 },
+      {
+        id: 'cls',
+        summary: 'PL/SQL',
+        start: now + day,
+        end: now + day + 3600000,
+        recurringEventId: 'rcls',
+      },
+      {
+        id: 'mid',
+        summary: 'PL/SQL Midterm',
+        location: 'GB6',
+        start: now + 3 * day,
+        end: now + 3 * day + 7200000,
+      },
     ]);
     // First scan creates the Duely calendar; then the user adds events there by hand.
     await ctx.http().post('/integrations/google/scan').set(auth).expect(200);
-    const duelyCal = (await IntegrationAccountModel.findOne({ userId: t.userId }).lean())!.duelyCalendarId!;
+    const duelyCal = (await IntegrationAccountModel.findOne({ userId: t.userId }).lean())!
+      .duelyCalendarId!;
     g.events.set(duelyCal, [
-      { id: 's1', summary: 'Study PL/SQL cursors', start: now + 2 * day, end: now + 2 * day + 3600000, recurringEventId: 'rs' },
-      { id: 's2', summary: 'Study PL/SQL cursors', start: now + 9 * day, end: now + 9 * day + 3600000, recurringEventId: 'rs' },
-      { id: 'mine', summary: 'Duely session', start: now + day, end: now + day + 1, duelySessionId: 'x' },
+      {
+        id: 's1',
+        summary: 'Study PL/SQL cursors',
+        start: now + 2 * day,
+        end: now + 2 * day + 3600000,
+        recurringEventId: 'rs',
+      },
+      {
+        id: 's2',
+        summary: 'Study PL/SQL cursors',
+        start: now + 9 * day,
+        end: now + 9 * day + 3600000,
+        recurringEventId: 'rs',
+      },
+      {
+        id: 'mine',
+        summary: 'Duely session',
+        start: now + day,
+        end: now + day + 1,
+        duelySessionId: 'x',
+      },
       { id: 'lab', summary: 'PL/SQL lab', start: now + 4 * day, end: now + 4 * day + 3600000 },
     ]);
 
     const r = await ctx.http().post('/integrations/google/scan').set(auth).expect(200);
     const byKey = Object.fromEntries(r.body.items.map((i: { key: string }) => [i.key, i]));
     expect(Object.keys(byKey).sort()).toEqual(['lab', 'mid', 'rs']);
-    expect(byKey.mid).toMatchObject({ guess: 'exam', examType: 'midterm', courseId: c.id, fromDuelyCalendar: false, location: 'GB6' });
+    expect(byKey.mid).toMatchObject({
+      guess: 'exam',
+      examType: 'midterm',
+      courseId: c.id,
+      fromDuelyCalendar: false,
+      location: 'GB6',
+    });
     expect(byKey.rs.guess).toBe('study');
     expect(byKey.rs.occurrences.map((o: { eventId: string }) => o.eventId)).toEqual(['s1', 's2']);
     expect(byKey.lab).toMatchObject({ guess: 'class', courseId: c.id, fromDuelyCalendar: true });
@@ -337,34 +511,91 @@ describe('google sync (mocked googleapis)', () => {
       .http()
       .put('/integrations/google/scan/decisions')
       .set(auth)
-      .send({ decisions: [{ key: 'mid', as: 'exam', courseId: c.id }, { key: 'rs', as: 'study' }, { key: 'lab', as: 'class', courseId: c.id }] })
+      .send({
+        decisions: [
+          { key: 'mid', as: 'exam', courseId: c.id },
+          { key: 'rs', as: 'study' },
+          { key: 'lab', as: 'class', courseId: c.id },
+        ],
+      })
       .expect(200);
-    expect((await ctx.http().post('/integrations/google/scan').set(auth).expect(200)).body.items).toEqual([]);
+    expect(
+      (await ctx.http().post('/integrations/google/scan').set(auth).expect(200)).body.items,
+    ).toEqual([]);
 
     // The midterm is no longer a class; the hand-added lab now is.
     await ctx.http().post('/integrations/google/sync').set(auth).send({}).expect(200);
-    const pull = await ctx.http().get('/sync/pull?since=0&tables=classSessions').set(auth).expect(200);
-    const live = pull.body.changes.filter((ch: { record: { deletedAt: number | null } }) => !ch.record.deletedAt).map((ch: { record: { googleEventId: string } }) => ch.record.googleEventId).sort();
+    const pull = await ctx
+      .http()
+      .get('/sync/pull?since=0&tables=classSessions')
+      .set(auth)
+      .expect(200);
+    const live = pull.body.changes
+      .filter((ch: { record: { deletedAt: number | null } }) => !ch.record.deletedAt)
+      .map((ch: { record: { googleEventId: string } }) => ch.record.googleEventId)
+      .sort();
     expect(live).toEqual(['cls', 'lab']);
   });
 
   test('attendance marks sync; sessions imported from other calendars are left alone', async () => {
     const t = await ctx.signIn('att1');
     const auth = { Authorization: `Bearer ${t.accessToken}` };
-    const mark = { ...base(uuidv7()), courseId: uuidv7(), classSessionId: uuidv7(), status: 'missed', at: Date.now() - 86400000 };
-    const ext = { ...base(uuidv7()), kind: 'study', title: 'Group study', start: Date.now() + 86400000, end: Date.now() + 90000000, status: 'confirmed', googleEventId: 'other-ev', sourceCalendarId: 'tt@x' };
-    const res = await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'attendance', record: mark }, { table: 'sessions', record: ext }] }).expect(200);
+    const mark = {
+      ...base(uuidv7()),
+      courseId: uuidv7(),
+      classSessionId: uuidv7(),
+      status: 'missed',
+      at: Date.now() - 86400000,
+    };
+    const ext = {
+      ...base(uuidv7()),
+      kind: 'study',
+      title: 'Group study',
+      start: Date.now() + 86400000,
+      end: Date.now() + 90000000,
+      status: 'confirmed',
+      googleEventId: 'other-ev',
+      sourceCalendarId: 'tt@x',
+    };
+    const res = await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'attendance', record: mark },
+          { table: 'sessions', record: ext },
+        ],
+      })
+      .expect(200);
     expect(res.body.accepted).toEqual([mark.id, ext.id]);
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'attendance', record: { ...mark, status: 'late' } }] }).expect(200)
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({ changes: [{ table: 'attendance', record: { ...mark, status: 'late' } }] })
+      .expect(200)
       .then((r) => expect(r.body.rejected).toHaveLength(1));
     const before = ctx.google.calls.length;
     await ctx.http().post('/integrations/google/sync').set(auth).send({ force: true }).expect(200);
-    expect(ctx.google.calls.slice(before).some((c) => c.includes('other-ev') || c.includes('Group study'))).toBe(false);
+    expect(
+      ctx.google.calls
+        .slice(before)
+        .some((c) => c.includes('other-ev') || c.includes('Group study')),
+    ).toBe(false);
     // Old app versions (no ?tables=) never receive the new table.
     const legacy = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
-    expect(legacy.body.changes.some((ch: { table: string }) => ch.table === 'attendance')).toBe(false);
-    const pull = await ctx.http().get('/sync/pull?since=0&tables=attendance,sessions').set(auth).expect(200);
-    expect(pull.body.changes.find((ch: { table: string }) => ch.table === 'attendance').record.status).toBe('missed');
+    expect(legacy.body.changes.some((ch: { table: string }) => ch.table === 'attendance')).toBe(
+      false,
+    );
+    const pull = await ctx
+      .http()
+      .get('/sync/pull?since=0&tables=attendance,sessions')
+      .set(auth)
+      .expect(200);
+    expect(
+      pull.body.changes.find((ch: { table: string }) => ch.table === 'attendance').record.status,
+    ).toBe('missed');
   });
 
   test('finished courses are not pushed to Tasks', async () => {
@@ -373,7 +604,16 @@ describe('google sync (mocked googleapis)', () => {
     const sem = semester();
     const c = course(uuidv7(), sem.id, Date.now(), { status: 'finished', shortName: 'Old' });
     const a = assignment(uuidv7(), c.id, sem.id, Date.now(), { title: 'Archived work' });
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'courses', record: c }, { table: 'assignments', record: a }] });
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'courses', record: c },
+          { table: 'assignments', record: a },
+        ],
+      });
     await ctx.http().post('/integrations/google/sync').set(auth).send({ force: true }).expect(200);
     expect(ctx.google.calls).not.toContain('insertTask:Old — Archived work');
   });
@@ -386,8 +626,22 @@ describe('google sync (mocked googleapis)', () => {
     const now = Date.now();
     const due = now + 4 * 86400000;
     const a = assignment(uuidv7(), c.id, sem.id, now, { dueAt: due });
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'courses', record: c }, { table: 'assignments', record: a }] });
-    const r = await ctx.http().post('/planner/suggest').set(auth).send({ assignmentId: a.id, totalMinutes: 180 }).expect(200);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'courses', record: c },
+          { table: 'assignments', record: a },
+        ],
+      });
+    const r = await ctx
+      .http()
+      .post('/planner/suggest')
+      .set(auth)
+      .send({ assignmentId: a.id, totalMinutes: 180 })
+      .expect(200);
     expect(r.body.suggestions.length).toBeGreaterThan(0);
     for (const s of r.body.suggestions) {
       expect(s.end).toBeLessThanOrEqual(due);
@@ -402,29 +656,92 @@ describe('storage', () => {
     const t = await ctx.signIn('owner', 'owner@example.com');
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const info = await ctx.http().get('/storage').set(auth).expect(200);
-    expect(info.body).toMatchObject({ provider: 'cloudinary', usingOwnerCloudinary: true, cloudName: 'ownercloud' });
+    expect(info.body).toMatchObject({
+      provider: 'cloudinary',
+      usingOwnerCloudinary: true,
+      cloudName: 'ownercloud',
+    });
     const s = await ctx
       .http()
       .post('/files/sign')
       .set(auth)
-      .send({ attachmentId: 'att1', resourceType: 'raw', folder: 'Fall 2026/PL/SQL', mime: 'application/pdf', size: 1000 })
+      .send({
+        attachmentId: 'att1',
+        resourceType: 'raw',
+        folder: 'Fall 2026/PL/SQL',
+        mime: 'application/pdf',
+        size: 1000,
+      })
       .expect(200);
     expect(s.body.publicId).toBe('att1.pdf');
     expect(s.body.folder).toBe('duely/Fall 2026/PL/SQL');
     expect(s.body.signature).toMatch(/^[0-9a-f]{40}$/);
     expect(JSON.stringify(s.body)).not.toContain('ownersecret');
-    await ctx.http().post('/files/sign').set(auth).send({ attachmentId: 'a', resourceType: 'raw', mime: 'application/x-msdownload', size: 10 }).expect(400);
-    await ctx.http().post('/files/sign').set(auth).send({ attachmentId: 'a', resourceType: 'raw', mime: 'application/pdf', size: 26 * 1024 * 1024 }).expect(400);
+    await ctx
+      .http()
+      .post('/files/sign')
+      .set(auth)
+      .send({ attachmentId: 'a', resourceType: 'raw', mime: 'application/x-msdownload', size: 10 })
+      .expect(400);
+    await ctx
+      .http()
+      .post('/files/sign')
+      .set(auth)
+      .send({
+        attachmentId: 'a',
+        resourceType: 'raw',
+        mime: 'application/pdf',
+        size: 26 * 1024 * 1024,
+      })
+      .expect(400);
   });
 
   test('file download URL: PDFs via the signed API download (works with PDF delivery blocked), images via secure_url', async () => {
     const t = await ctx.signIn('owner', 'owner@example.com');
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const asgId = uuidv7();
-    const pdf = { ...base(uuidv7()), ownerType: 'assignment', ownerId: asgId, name: 'Lab 1.pdf', mime: 'application/pdf', size: 1000, provider: 'cloudinary', remoteId: 'duely/Fall 2026/PL-SQL/att9.pdf', remoteUrl: 'https://res.cloudinary.com/ownercloud/raw/upload/v17/duely/Fall%202026/PL-SQL/att9.pdf', checksum: 'x' };
-    const img = { ...base(uuidv7()), ownerType: 'assignment', ownerId: asgId, name: 'board.jpg', mime: 'image/jpeg', size: 10, provider: 'cloudinary', remoteId: 'duely/att10', remoteUrl: 'https://res.cloudinary.com/ownercloud/image/upload/v17/duely/att10.jpg', checksum: 'y' };
-    const pending = { ...base(uuidv7()), ownerType: 'assignment', ownerId: asgId, name: 'notyet.pdf', mime: 'application/pdf', size: 10, provider: 'cloudinary', remoteId: null, checksum: 'z' };
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [pdf, img, pending].map((record) => ({ table: 'files', record })) }).expect(200);
+    const pdf = {
+      ...base(uuidv7()),
+      ownerType: 'assignment',
+      ownerId: asgId,
+      name: 'Lab 1.pdf',
+      mime: 'application/pdf',
+      size: 1000,
+      provider: 'cloudinary',
+      remoteId: 'duely/Fall 2026/PL-SQL/att9.pdf',
+      remoteUrl:
+        'https://res.cloudinary.com/ownercloud/raw/upload/v17/duely/Fall%202026/PL-SQL/att9.pdf',
+      checksum: 'x',
+    };
+    const img = {
+      ...base(uuidv7()),
+      ownerType: 'assignment',
+      ownerId: asgId,
+      name: 'board.jpg',
+      mime: 'image/jpeg',
+      size: 10,
+      provider: 'cloudinary',
+      remoteId: 'duely/att10',
+      remoteUrl: 'https://res.cloudinary.com/ownercloud/image/upload/v17/duely/att10.jpg',
+      checksum: 'y',
+    };
+    const pending = {
+      ...base(uuidv7()),
+      ownerType: 'assignment',
+      ownerId: asgId,
+      name: 'notyet.pdf',
+      mime: 'application/pdf',
+      size: 10,
+      provider: 'cloudinary',
+      remoteId: null,
+      checksum: 'z',
+    };
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({ changes: [pdf, img, pending].map((record) => ({ table: 'files', record })) })
+      .expect(200);
 
     const r = await ctx.http().get(`/files/${pdf.id}/url`).set(auth).expect(200);
     const u = new URL(r.body.url);
@@ -432,7 +749,15 @@ describe('storage', () => {
     expect(u.searchParams.get('public_id')).toBe('duely/Fall 2026/PL-SQL/att9.pdf');
     expect(u.searchParams.get('api_key')).toBe('ownerkey');
     const ts = u.searchParams.get('timestamp')!;
-    const expected = cloudinarySignature({ public_id: 'duely/Fall 2026/PL-SQL/att9.pdf', type: 'upload', timestamp: ts, expires_at: u.searchParams.get('expires_at')! }, 'ownersecret');
+    const expected = cloudinarySignature(
+      {
+        public_id: 'duely/Fall 2026/PL-SQL/att9.pdf',
+        type: 'upload',
+        timestamp: ts,
+        expires_at: u.searchParams.get('expires_at')!,
+      },
+      'ownersecret',
+    );
     expect(u.searchParams.get('signature')).toBe(expected);
     expect(r.body.fallbackUrl).toBe(pdf.remoteUrl);
     expect(JSON.stringify(r.body)).not.toContain('ownersecret');
@@ -441,7 +766,11 @@ describe('storage', () => {
     expect(ri.body.url).toBe(img.remoteUrl);
     await ctx.http().get(`/files/${pending.id}/url`).set(auth).expect(404);
     const other = await ctx.signIn('stranger2');
-    await ctx.http().get(`/files/${pdf.id}/url`).set('Authorization', `Bearer ${other.accessToken}`).expect(404);
+    await ctx
+      .http()
+      .get(`/files/${pdf.id}/url`)
+      .set('Authorization', `Bearer ${other.accessToken}`)
+      .expect(404);
   });
 
   test('non-owner without config cannot sign; owner-only option is forbidden', async () => {
@@ -449,8 +778,18 @@ describe('storage', () => {
     const auth = { Authorization: `Bearer ${t.accessToken}` };
     const info = await ctx.http().get('/storage').set(auth).expect(200);
     expect(info.body.provider).toBeNull();
-    await ctx.http().post('/files/sign').set(auth).send({ attachmentId: 'a', resourceType: 'raw', mime: 'application/pdf', size: 10 }).expect(400);
-    await ctx.http().put('/storage').set(auth).send({ provider: 'cloudinary', useOwner: true, pdfDeliveryConfirmed: true }).expect(403);
+    await ctx
+      .http()
+      .post('/files/sign')
+      .set(auth)
+      .send({ attachmentId: 'a', resourceType: 'raw', mime: 'application/pdf', size: 10 })
+      .expect(400);
+    await ctx
+      .http()
+      .put('/storage')
+      .set(auth)
+      .send({ provider: 'cloudinary', useOwner: true, pdfDeliveryConfirmed: true })
+      .expect(403);
     await ctx.http().put('/storage').set(auth).send({ provider: 'gdrive' }).expect(400);
   });
 });
@@ -462,9 +801,21 @@ describe('export (v2)', () => {
     const user = await UserModel.findById(t.userId).lean();
     const sem = semester();
     const c = course(uuidv7(), sem.id);
-    const a = assignment(uuidv7(), c.id, sem.id, Date.now(), { dueAt: zonedTime(user!.timezone, 2026, 11, 13, 17, 0) });
+    const a = assignment(uuidv7(), c.id, sem.id, Date.now(), {
+      dueAt: zonedTime(user!.timezone, 2026, 11, 13, 17, 0),
+    });
     const sub = { ...base(uuidv7()), assignmentId: a.id, title: 'Part 1', done: true, order: 0 };
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'courses', record: c }, { table: 'assignments', record: a }, { table: 'subtasks', record: sub }] });
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'courses', record: c },
+          { table: 'assignments', record: a },
+          { table: 'subtasks', record: sub },
+        ],
+      });
     const r = await ctx.http().get('/export/reminders?since=0').set(auth).expect(200);
     expect(r.body.items).toHaveLength(2);
     expect(r.body.items[0].title).toBe('PL/SQL — Lab on cursors');
@@ -481,7 +832,11 @@ describe('export (v2)', () => {
 describe('access requests, feedback, admin', () => {
   test('anyone can request access; repeats are merged; admins are emailed once', async () => {
     ctx.mail.sent.length = 0;
-    await ctx.http().post('/access-requests').send({ email: ' New.Person@Gmail.com ', name: 'New Person' }).expect(202);
+    await ctx
+      .http()
+      .post('/access-requests')
+      .send({ email: ' New.Person@Gmail.com ', name: 'New Person' })
+      .expect(202);
     await ctx.http().post('/access-requests').send({ email: 'new.person@gmail.com' }).expect(202);
     await ctx.http().post('/access-requests').send({ email: 'not-an-email' }).expect(400);
     expect(ctx.mail.sent.map((m) => m.to)).toEqual(['owner@example.com']);
@@ -490,11 +845,23 @@ describe('access requests, feedback, admin', () => {
 
   test('admin endpoints are owner-only; owner sees isAdmin', async () => {
     const bob = await ctx.signIn('bob-admin-test', 'bob@example.com');
-    await ctx.http().get('/admin/access-requests').set('Authorization', `Bearer ${bob.accessToken}`).expect(403);
-    const me = await ctx.http().get('/me').set('Authorization', `Bearer ${bob.accessToken}`).expect(200);
+    await ctx
+      .http()
+      .get('/admin/access-requests')
+      .set('Authorization', `Bearer ${bob.accessToken}`)
+      .expect(403);
+    const me = await ctx
+      .http()
+      .get('/me')
+      .set('Authorization', `Bearer ${bob.accessToken}`)
+      .expect(200);
     expect(me.body.user.isAdmin).toBe(false);
     const owner = await ctx.signIn('owner-sub', 'owner@example.com');
-    const meO = await ctx.http().get('/me').set('Authorization', `Bearer ${owner.accessToken}`).expect(200);
+    const meO = await ctx
+      .http()
+      .get('/me')
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .expect(200);
     expect(meO.body.user.isAdmin).toBe(true);
   });
 
@@ -506,46 +873,85 @@ describe('access requests, feedback, admin', () => {
     expect(req).toMatchObject({ status: 'pending', requests: 2, name: 'New Person' });
 
     ctx.mail.sent.length = 0;
-    const n = await ctx.http().post(`/admin/access-requests/${req.id}/notify`).set(auth).expect(200);
+    const n = await ctx
+      .http()
+      .post(`/admin/access-requests/${req.id}/notify`)
+      .set(auth)
+      .expect(200);
     expect(n.body).toMatchObject({ status: 'notified' });
     expect(n.body.notifiedAt).toBeGreaterThan(0);
     expect(ctx.mail.sent).toHaveLength(1);
-    expect(ctx.mail.sent[0]).toMatchObject({ to: 'new.person@gmail.com', subject: "You're in — sign in to Duely" });
+    expect(ctx.mail.sent[0]).toMatchObject({
+      to: 'new.person@gmail.com',
+      subject: "You're in — sign in to Duely",
+    });
     expect(ctx.mail.sent[0]!.html).toContain('Hi New');
 
     ctx.mail.configured = false;
     await ctx.http().post(`/admin/access-requests/${req.id}/notify`).set(auth).expect(503);
     ctx.mail.configured = true;
 
-    await ctx.http().patch(`/admin/access-requests/${req.id}`).set(auth).send({ status: 'dismissed' }).expect(200);
+    await ctx
+      .http()
+      .patch(`/admin/access-requests/${req.id}`)
+      .set(auth)
+      .send({ status: 'dismissed' })
+      .expect(200);
     const s = await ctx.http().get('/admin/summary').set(auth).expect(200);
     expect(s.body).toMatchObject({ emailConfigured: true });
   });
 
   test('signed-in users send feedback; admin reads and marks it read', async () => {
     const alice = await ctx.signIn('alice-fb', 'alice-fb@example.com');
-    await ctx.http().post('/feedback').set('Authorization', `Bearer ${alice.accessToken}`).send({ kind: 'bug', message: 'x' }).expect(400);
-    await ctx.http()
+    await ctx
+      .http()
       .post('/feedback')
       .set('Authorization', `Bearer ${alice.accessToken}`)
-      .send({ kind: 'bug', message: 'Calendar tab closes the app', appVersion: '1.0.0', device: 'android 15' })
+      .send({ kind: 'bug', message: 'x' })
+      .expect(400);
+    await ctx
+      .http()
+      .post('/feedback')
+      .set('Authorization', `Bearer ${alice.accessToken}`)
+      .send({
+        kind: 'bug',
+        message: 'Calendar tab closes the app',
+        appVersion: '1.0.0',
+        device: 'android 15',
+      })
       .expect(201);
     await ctx.http().post('/feedback').send({ kind: 'idea', message: 'no token' }).expect(401);
 
     const owner = await ctx.signIn('owner-sub', 'owner@example.com');
     const auth = { Authorization: `Bearer ${owner.accessToken}` };
     const fb = await ctx.http().get('/admin/feedback').set(auth).expect(200);
-    expect(fb.body[0]).toMatchObject({ kind: 'bug', message: 'Calendar tab closes the app', email: 'alice-fb@example.com', read: false });
-    await ctx.http().patch(`/admin/feedback/${fb.body[0].id}`).set(auth).send({ read: true }).expect(204);
+    expect(fb.body[0]).toMatchObject({
+      kind: 'bug',
+      message: 'Calendar tab closes the app',
+      email: 'alice-fb@example.com',
+      read: false,
+    });
+    await ctx
+      .http()
+      .patch(`/admin/feedback/${fb.body[0].id}`)
+      .set(auth)
+      .send({ read: true })
+      .expect(204);
     const s = await ctx.http().get('/admin/summary').set(auth).expect(200);
     expect(s.body.unreadFeedback).toBe(0);
   });
 
   test('Google refusing the code (not a test user) becomes code google_access_denied', () => {
-    const err = googleCodeError({ response: { data: { error: 'access_denied' } } }) as ForbiddenException;
+    const err = googleCodeError({
+      response: { data: { error: 'access_denied' } },
+    }) as ForbiddenException;
     expect(err.getStatus()).toBe(403);
     expect(err.getResponse()).toMatchObject({ code: 'google_access_denied' });
-    expect((googleCodeError({ response: { data: { error: 'invalid_grant' } } }) as BadGatewayException).getStatus()).toBe(502);
+    expect(
+      (
+        googleCodeError({ response: { data: { error: 'invalid_grant' } } }) as BadGatewayException
+      ).getStatus(),
+    ).toBe(502);
   });
 });
 
@@ -557,21 +963,59 @@ describe('shares', () => {
     const c = course(uuidv7(), sem.id);
     const asg = assignment(uuidv7(), c.id, sem.id, Date.now(), {
       kind: 'group',
-      group: { members: [{ name: 'Me', isMe: true }, { name: 'Kim', isMe: false }], myPart: 'Slides', meetings: [], chatLink: null },
+      group: {
+        members: [
+          { name: 'Me', isMe: true },
+          { name: 'Kim', isMe: false },
+        ],
+        myPart: 'Slides',
+        meetings: [],
+        chatLink: null,
+      },
     });
-    await ctx.http().post('/sync/push').set(authA).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: c }, { table: 'assignments', record: asg }] }).expect(200);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(authA)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: c },
+          { table: 'assignments', record: asg },
+        ],
+      })
+      .expect(200);
 
-    const created = await ctx.http().post('/shares').set(authA).send({ kind: 'assignment', id: asg.id }).expect(201);
+    const created = await ctx
+      .http()
+      .post('/shares')
+      .set(authA)
+      .send({ kind: 'assignment', id: asg.id })
+      .expect(201);
     expect(created.body.url).toMatch(/\/s\/[A-Za-z0-9_-]+$/);
-    const again = await ctx.http().post('/shares').set(authA).send({ kind: 'assignment', id: asg.id }).expect(201);
+    const again = await ctx
+      .http()
+      .post('/shares')
+      .set(authA)
+      .send({ kind: 'assignment', id: asg.id })
+      .expect(201);
     expect(again.body.token).toBe(created.body.token);
 
     const b = await ctx.signIn('share-b', 'ben@example.com');
     const authB = { Authorization: `Bearer ${b.accessToken}` };
     // Ben can't share Ann's assignment by id (scoped by userId).
-    await ctx.http().post('/shares').set(authB).send({ kind: 'assignment', id: asg.id }).expect(404);
+    await ctx
+      .http()
+      .post('/shares')
+      .set(authB)
+      .send({ kind: 'assignment', id: asg.id })
+      .expect(404);
     const got = await ctx.http().get(`/shares/${created.body.token}`).set(authB).expect(200);
-    expect(got.body).toMatchObject({ kind: 'assignment', course: { shortName: c.shortName }, assignment: { title: asg.title, kind: 'group' } });
+    expect(got.body).toMatchObject({
+      kind: 'assignment',
+      course: { shortName: c.shortName },
+      assignment: { title: asg.title, kind: 'group' },
+    });
     expect(got.body.assignment.group.myPart).toBeNull();
     expect(got.body.assignment.group.members.every((m: { isMe: boolean }) => !m.isMe)).toBe(true);
     expect(JSON.stringify(got.body)).not.toContain('ann@example.com');
@@ -584,7 +1028,8 @@ describe('shares', () => {
   });
 });
 
-const ALL_TABLES = 'semesters,courses,classSessions,assignments,subtasks,exams,sessions,files,missedChecks,lectures';
+const ALL_TABLES =
+  'semesters,courses,classSessions,assignments,subtasks,exams,sessions,files,missedChecks,lectures';
 
 describe('course schedules, lectures', () => {
   test('weekly class times become duely class sessions; clearing the schedule removes future ones', async () => {
@@ -593,17 +1038,51 @@ describe('course schedules, lectures', () => {
     const sem = semester();
     const cid = uuidv7();
     const slots = [{ weekday: 2, start: '10:00', end: '12:00', room: 'GB6' }];
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: course(cid, sem.id, Date.now(), { schedule: slots }) }] }).expect(200);
-    const pull = await ctx.http().get(`/sync/pull?since=0&tables=${ALL_TABLES}`).set(auth).expect(200);
-    const classes = pull.body.changes.filter((c: { table: string }) => c.table === 'classSessions').map((c: { record: Record<string, unknown> }) => c.record);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: course(cid, sem.id, Date.now(), { schedule: slots }) },
+        ],
+      })
+      .expect(200);
+    const pull = await ctx
+      .http()
+      .get(`/sync/pull?since=0&tables=${ALL_TABLES}`)
+      .set(auth)
+      .expect(200);
+    const classes = pull.body.changes
+      .filter((c: { table: string }) => c.table === 'classSessions')
+      .map((c: { record: Record<string, unknown> }) => c.record);
     // Fall 2026 ends 20 Dec; every remaining Tuesday gets a class.
     const tuesdaysLeft = Math.floor((Date.UTC(2026, 11, 20) - Date.now()) / (7 * 86400000));
-    if (Date.now() < Date.UTC(2026, 11, 20)) expect(classes.length).toBeGreaterThanOrEqual(tuesdaysLeft);
-    for (const c of classes) expect(c).toMatchObject({ courseId: cid, sourceCalendarId: 'duely', room: 'GB6' });
+    if (Date.now() < Date.UTC(2026, 11, 20))
+      expect(classes.length).toBeGreaterThanOrEqual(tuesdaysLeft);
+    for (const c of classes)
+      expect(c).toMatchObject({ courseId: cid, sourceCalendarId: 'duely', room: 'GB6' });
 
-    await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'courses', record: course(cid, sem.id, Date.now() + 1000, { schedule: [] }) }] }).expect(200);
-    const after = await ctx.http().get(`/sync/pull?since=${pull.body.maxRev}&tables=${ALL_TABLES}`).set(auth).expect(200);
-    const deleted = after.body.changes.filter((c: { table: string; record: { deletedAt: number | null } }) => c.table === 'classSessions' && c.record.deletedAt);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'courses', record: course(cid, sem.id, Date.now() + 1000, { schedule: [] }) },
+        ],
+      })
+      .expect(200);
+    const after = await ctx
+      .http()
+      .get(`/sync/pull?since=${pull.body.maxRev}&tables=${ALL_TABLES}`)
+      .set(auth)
+      .expect(200);
+    const deleted = after.body.changes.filter(
+      (c: { table: string; record: { deletedAt: number | null } }) =>
+        c.table === 'classSessions' && c.record.deletedAt,
+    );
     expect(deleted.length).toBe(classes.length);
   });
 
@@ -625,12 +1104,29 @@ describe('course schedules, lectures', () => {
         { id: uuidv7(), type: 'research', text: 'Read about REF cursors', done: false },
       ],
     };
-    const push = await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: course(cid, sem.id) }, { table: 'lectures', record: lecture }] }).expect(200);
+    const push = await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: course(cid, sem.id) },
+          { table: 'lectures', record: lecture },
+        ],
+      })
+      .expect(200);
     expect(push.body.accepted).toContain(lecture.id);
     const legacy = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
     expect(legacy.body.changes.some((c: { table: string }) => c.table === 'lectures')).toBe(false);
-    const modern = await ctx.http().get(`/sync/pull?since=0&tables=${ALL_TABLES}`).set(auth).expect(200);
-    expect(modern.body.changes.find((c: { table: string }) => c.table === 'lectures').record).toMatchObject({ title: 'Cursors', topics: ['Explicit cursors', 'FOR loops'] });
+    const modern = await ctx
+      .http()
+      .get(`/sync/pull?since=0&tables=${ALL_TABLES}`)
+      .set(auth)
+      .expect(200);
+    expect(
+      modern.body.changes.find((c: { table: string }) => c.table === 'lectures').record,
+    ).toMatchObject({ title: 'Cursors', topics: ['Explicit cursors', 'FOR loops'] });
   });
 });
 
@@ -643,15 +1139,38 @@ describe('communities', () => {
     const B = { Authorization: `Bearer ${b.accessToken}` };
     const C = { Authorization: `Bearer ${c.accessToken}` };
 
-    const created = await ctx.http().post('/communities').set(A).send({ name: 'PL/SQL crew', course: { code: 'INSY 8311', shortName: 'PL/SQL', title: 'Database Programming', color: '#EA580C' } }).expect(201);
+    const created = await ctx
+      .http()
+      .post('/communities')
+      .set(A)
+      .send({
+        name: 'PL/SQL crew',
+        course: {
+          code: 'INSY 8311',
+          shortName: 'PL/SQL',
+          title: 'Database Programming',
+          color: '#EA580C',
+        },
+      })
+      .expect(201);
     const com = created.body;
     expect(com).toMatchObject({ isOwner: true, name: 'PL/SQL crew' });
     expect(com.inviteUrl).toContain(`/c/${com.inviteToken}`);
 
     const inv = await ctx.http().get(`/communities/invite/${com.inviteToken}`).set(B).expect(200);
-    expect(inv.body).toMatchObject({ communityId: com.id, memberCount: 1, alreadyMember: false, course: { code: 'INSY 8311' } });
+    expect(inv.body).toMatchObject({
+      communityId: com.id,
+      memberCount: 1,
+      alreadyMember: false,
+      course: { code: 'INSY 8311' },
+    });
     await ctx.http().get(`/communities/${com.id}`).set(B).expect(404);
-    const joined = await ctx.http().post('/communities/join').set(B).send({ token: com.inviteToken }).expect(200);
+    const joined = await ctx
+      .http()
+      .post('/communities/join')
+      .set(B)
+      .send({ token: com.inviteToken })
+      .expect(200);
     expect(joined.body.members).toHaveLength(2);
     await ctx.http().post('/communities/join').set(B).send({ token: com.inviteToken }).expect(200); // idempotent
 
@@ -659,16 +1178,48 @@ describe('communities', () => {
     const sem = semester();
     const cid = uuidv7();
     const asg = assignment(uuidv7(), cid, sem.id);
-    await ctx.http().post('/sync/push').set(A).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: course(cid, sem.id) }, { table: 'assignments', record: asg }] }).expect(200);
-    await ctx.http().post(`/communities/${com.id}/posts`).set(A).send({ kind: 'assignment', id: asg.id }).expect(201);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(A)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: course(cid, sem.id) },
+          { table: 'assignments', record: asg },
+        ],
+      })
+      .expect(200);
+    await ctx
+      .http()
+      .post(`/communities/${com.id}/posts`)
+      .set(A)
+      .send({ kind: 'assignment', id: asg.id })
+      .expect(201);
     // B can't post A's item (scoped by userId) but can post a resource.
-    await ctx.http().post(`/communities/${com.id}/posts`).set(B).send({ kind: 'assignment', id: asg.id }).expect(404);
-    await ctx.http().post(`/communities/${com.id}/posts`).set(B).send({ kind: 'resource', title: 'Past paper', url: 'https://example.com/p.pdf' }).expect(201);
+    await ctx
+      .http()
+      .post(`/communities/${com.id}/posts`)
+      .set(B)
+      .send({ kind: 'assignment', id: asg.id })
+      .expect(404);
+    await ctx
+      .http()
+      .post(`/communities/${com.id}/posts`)
+      .set(B)
+      .send({ kind: 'resource', title: 'Past paper', url: 'https://example.com/p.pdf' })
+      .expect(201);
 
     const posts = await ctx.http().get(`/communities/${com.id}/posts`).set(B).expect(200);
     expect(posts.body).toHaveLength(2);
-    expect(posts.body[1]).toMatchObject({ mine: false, item: { kind: 'assignment', assignment: { title: asg.title }, course: { code: 'INSY 8311' } } });
-    expect(posts.body[0]).toMatchObject({ mine: true, item: { kind: 'resource', resource: { title: 'Past paper' } } });
+    expect(posts.body[1]).toMatchObject({
+      mine: false,
+      item: { kind: 'assignment', assignment: { title: asg.title }, course: { code: 'INSY 8311' } },
+    });
+    expect(posts.body[0]).toMatchObject({
+      mine: true,
+      item: { kind: 'resource', resource: { title: 'Past paper' } },
+    });
 
     // Outsiders see nothing; only author/owner can delete.
     await ctx.http().get(`/communities/${com.id}/posts`).set(C).expect(404);
@@ -695,25 +1246,72 @@ describe('community auto-save', () => {
     const b = await ctx.signIn('auto-b', 'bo@example.com');
     const c = await ctx.signIn('auto-c', 'cy@example.com');
     const [A, B, C] = [a, b, c].map((t) => ({ Authorization: `Bearer ${t.accessToken}` }));
-    const com = (await ctx.http().post('/communities').set(A).send({ name: 'Nets', course: { code: 'INSY 8211', shortName: 'Networks', title: 'Networks', color: '#2563EB' } }).expect(201)).body;
-    const joinedB = await ctx.http().post('/communities/join').set(B).send({ token: com.inviteToken, autoSave: true }).expect(200);
+    const com = (
+      await ctx
+        .http()
+        .post('/communities')
+        .set(A)
+        .send({
+          name: 'Nets',
+          course: { code: 'INSY 8211', shortName: 'Networks', title: 'Networks', color: '#2563EB' },
+        })
+        .expect(201)
+    ).body;
+    const joinedB = await ctx
+      .http()
+      .post('/communities/join')
+      .set(B)
+      .send({ token: com.inviteToken, autoSave: true })
+      .expect(200);
     expect(joinedB.body.myAutoSave).toBe(true);
     await ctx.http().post('/communities/join').set(C).send({ token: com.inviteToken }).expect(200);
 
     const pushItem = async (auth: Record<string, string>) => {
       const sem = semester();
       const cid = uuidv7();
-      const asg = assignment(uuidv7(), cid, sem.id, Date.now(), { title: `Quiz prep ${cid.slice(-4)}` });
-      await ctx.http().post('/sync/push').set(auth).send({ changes: [{ table: 'semesters', record: sem }, { table: 'courses', record: course(cid, sem.id) }, { table: 'assignments', record: asg }] }).expect(200);
+      const asg = assignment(uuidv7(), cid, sem.id, Date.now(), {
+        title: `Quiz prep ${cid.slice(-4)}`,
+      });
+      await ctx
+        .http()
+        .post('/sync/push')
+        .set(auth)
+        .send({
+          changes: [
+            { table: 'semesters', record: sem },
+            { table: 'courses', record: course(cid, sem.id) },
+            { table: 'assignments', record: asg },
+          ],
+        })
+        .expect(200);
       return asg;
     };
     const fromA = await pushItem(A);
     const fromB = await pushItem(B);
     const optional = await pushItem(A);
-    const postA = (await ctx.http().post(`/communities/${com.id}/posts`).set(A).send({ kind: 'assignment', id: fromA.id, autoSave: true }).expect(201)).body;
+    const postA = (
+      await ctx
+        .http()
+        .post(`/communities/${com.id}/posts`)
+        .set(A)
+        .send({ kind: 'assignment', id: fromA.id, autoSave: true })
+        .expect(201)
+    ).body;
     expect(postA.autoSave).toBe(true);
-    await ctx.http().post(`/communities/${com.id}/posts`).set(A).send({ kind: 'assignment', id: optional.id, autoSave: false }).expect(201);
-    const postB = (await ctx.http().post(`/communities/${com.id}/posts`).set(B).send({ kind: 'assignment', id: fromB.id, autoSave: true }).expect(201)).body;
+    await ctx
+      .http()
+      .post(`/communities/${com.id}/posts`)
+      .set(A)
+      .send({ kind: 'assignment', id: optional.id, autoSave: false })
+      .expect(201);
+    const postB = (
+      await ctx
+        .http()
+        .post(`/communities/${com.id}/posts`)
+        .set(B)
+        .send({ kind: 'assignment', id: fromB.id, autoSave: true })
+        .expect(201)
+    ).body;
     expect(postB.autoSave).toBe(false); // only the creator can auto-save into members' accounts
 
     const pending = await ctx.http().get('/communities/auto-saves').set(B).expect(200);
@@ -721,16 +1319,37 @@ describe('community auto-save', () => {
     expect((await ctx.http().get('/communities/auto-saves').set(C).expect(200)).body).toEqual([]);
     expect((await ctx.http().get('/communities/auto-saves').set(A).expect(200)).body).toEqual([]);
 
-    await ctx.http().post('/communities/auto-saves/ack').set(B).send({ ids: [postA.id] }).expect(204);
+    await ctx
+      .http()
+      .post('/communities/auto-saves/ack')
+      .set(B)
+      .send({ ids: [postA.id] })
+      .expect(204);
     expect((await ctx.http().get('/communities/auto-saves').set(B).expect(200)).body).toEqual([]);
 
     // C turns it on later: only posts from then on.
-    const on = await ctx.http().post(`/communities/${com.id}/me`).set(C).send({ autoSave: true }).expect(200);
+    const on = await ctx
+      .http()
+      .post(`/communities/${com.id}/me`)
+      .set(C)
+      .send({ autoSave: true })
+      .expect(200);
     expect(on.body.myAutoSave).toBe(true);
     expect((await ctx.http().get('/communities/auto-saves').set(C).expect(200)).body).toEqual([]);
     const later = await pushItem(A);
-    const postLater = (await ctx.http().post(`/communities/${com.id}/posts`).set(A).send({ kind: 'assignment', id: later.id, autoSave: true }).expect(201)).body;
-    expect((await ctx.http().get('/communities/auto-saves').set(C).expect(200)).body.map((p: { id: string }) => p.id)).toEqual([postLater.id]);
+    const postLater = (
+      await ctx
+        .http()
+        .post(`/communities/${com.id}/posts`)
+        .set(A)
+        .send({ kind: 'assignment', id: later.id, autoSave: true })
+        .expect(201)
+    ).body;
+    expect(
+      (await ctx.http().get('/communities/auto-saves').set(C).expect(200)).body.map(
+        (p: { id: string }) => p.id,
+      ),
+    ).toEqual([postLater.id]);
   });
 });
 
@@ -741,31 +1360,231 @@ describe('usernames, colleagues, activity, unread', () => {
     const z = await ctx.signIn('col-z', 'zed@example.com');
     const [A, B, Z] = [a, b, z].map((t) => ({ Authorization: `Bearer ${t.accessToken}` }));
 
-    const set = await ctx.http().patch('/me/profile').set(A).send({ username: ' @Kai.Dev ' }).expect(200);
+    const set = await ctx
+      .http()
+      .patch('/me/profile')
+      .set(A)
+      .send({ username: ' @Kai.Dev ' })
+      .expect(200);
     expect(set.body.username).toBe('kai.dev');
     await ctx.http().patch('/me/profile').set(B).send({ username: 'kai.dev' }).expect(409);
     await ctx.http().patch('/me/profile').set(B).send({ username: 'no' }).expect(400);
     await ctx.http().patch('/me/profile').set(B).send({ username: 'lea_k' }).expect(200);
 
-    const com = (await ctx.http().post('/communities').set(A).send({ name: 'Soft Eng', course: { code: 'SENG 8215', shortName: 'Soft Eng', title: 'Software Engineering', color: '#7C3AED' } }).expect(201)).body;
+    const com = (
+      await ctx
+        .http()
+        .post('/communities')
+        .set(A)
+        .send({
+          name: 'Soft Eng',
+          course: {
+            code: 'SENG 8215',
+            shortName: 'Soft Eng',
+            title: 'Software Engineering',
+            color: '#7C3AED',
+          },
+        })
+        .expect(201)
+    ).body;
     const since = Date.now();
     await ctx.http().post('/communities/join').set(B).send({ token: com.inviteToken }).expect(200);
 
     const colA = await ctx.http().get('/colleagues').set(A).expect(200);
-    expect(colA.body).toEqual([expect.objectContaining({ name: expect.any(String), username: 'lea_k', communities: [expect.objectContaining({ id: com.id, name: 'Soft Eng' })] })]);
+    expect(colA.body).toEqual([
+      expect.objectContaining({
+        name: expect.any(String),
+        username: 'lea_k',
+        communities: [expect.objectContaining({ id: com.id, name: 'Soft Eng' })],
+      }),
+    ]);
     expect((await ctx.http().get('/colleagues').set(Z).expect(200)).body).toEqual([]);
 
-    await ctx.http().post(`/communities/${com.id}/posts`).set(A).send({ kind: 'resource', title: 'Slides week 9' }).expect(201);
+    await ctx
+      .http()
+      .post(`/communities/${com.id}/posts`)
+      .set(A)
+      .send({ kind: 'resource', title: 'Slides week 9' })
+      .expect(201);
     const act = await ctx.http().get(`/communities/activity?since=${since}`).set(B).expect(200);
     expect(act.body.posts).toHaveLength(1);
-    expect(act.body.posts[0]).toMatchObject({ communityName: 'Soft Eng', autoSavedForMe: false, item: { resource: { title: 'Slides week 9' } } });
-    expect((await ctx.http().get(`/communities/activity?since=${act.body.now}`).set(B).expect(200)).body.posts).toEqual([]);
-    expect((await ctx.http().get(`/communities/activity?since=${since}`).set(A).expect(200)).body.posts).toEqual([]); // own posts
+    expect(act.body.posts[0]).toMatchObject({
+      communityName: 'Soft Eng',
+      autoSavedForMe: false,
+      item: { resource: { title: 'Slides week 9' } },
+    });
+    expect(
+      (await ctx.http().get(`/communities/activity?since=${act.body.now}`).set(B).expect(200)).body
+        .posts,
+    ).toEqual([]);
+    expect(
+      (await ctx.http().get(`/communities/activity?since=${since}`).set(A).expect(200)).body.posts,
+    ).toEqual([]); // own posts
 
     const before = await ctx.http().get(`/communities/${com.id}`).set(B).expect(200);
     expect(before.body.unread).toBe(1);
     expect((await ctx.http().get(`/communities/${com.id}`).set(A).expect(200)).body.unread).toBe(0);
     await ctx.http().post(`/communities/${com.id}/seen`).set(B).expect(204);
     expect((await ctx.http().get('/communities').set(B).expect(200)).body[0].unread).toBe(0);
+  });
+});
+
+describe('email and password sign-in', () => {
+  const tokenFrom = (text: string, path: string) =>
+    decodeURIComponent(new RegExp(`${path}\\?token=([^\\s"&]+)`).exec(text)![1]!);
+  beforeEach(() => {
+    process.env.WEB_ORIGINS = 'https://app.duely.test,http://localhost:51735';
+  });
+  afterEach(() => {
+    delete process.env.WEB_ORIGINS;
+  });
+
+  test('sign up, confirm by email, then sign in with the password', async () => {
+    ctx.mail.sent.length = 0;
+    const r = await ctx
+      .http()
+      .post('/auth/register')
+      .send({
+        name: 'Ada',
+        email: 'Ada@Example.com',
+        password: 'correct horse',
+        timezone: 'Africa/Kigali',
+      })
+      .expect(202);
+    expect(r.body.status).toBe('verify-email');
+    const mail = ctx.mail.sent.at(-1)!;
+    expect(mail.to).toBe('ada@example.com');
+    expect(mail.text).toContain('https://app.duely.test/verify-email?token=');
+
+    // Not confirmed yet: right password still can't sign in.
+    const early = await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'ada@example.com', password: 'correct horse' })
+      .expect(403);
+    expect(early.body.code ?? early.body.message?.code).toBeDefined();
+
+    const token = tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email');
+    const v = await ctx.http().post('/auth/email/verify').send({ token }).expect(200);
+    expect(v.body.accessToken).toBeTruthy();
+    expect(v.body.user.email).toBe('ada@example.com');
+    expect(v.body.user.googleSub).toBe('');
+    expect(v.body.google.connected).toBe(false);
+
+    await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'ada@example.com', password: 'wrong password' })
+      .expect(401);
+    const ok = await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'ADA@example.com', password: 'correct horse' })
+      .expect(200);
+    const me = await ctx
+      .http()
+      .get('/me')
+      .set('Authorization', `Bearer ${ok.body.accessToken}`)
+      .expect(200);
+    expect(me.body.user.name).toBe('Ada');
+
+    // A confirmed email can't be signed up again.
+    await ctx
+      .http()
+      .post('/auth/register')
+      .send({ name: 'Eve', email: 'ada@example.com', password: 'another one' })
+      .expect(409);
+  });
+
+  test('an email that signs in with Google is refused, and admin or owner rights never come from a password account', async () => {
+    await ctx.signIn('gmailuser'); // fake Google user gmailuser@example.com
+    await ctx
+      .http()
+      .post('/auth/register')
+      .send({ name: 'X', email: 'gmailuser@example.com', password: 'whatever12' })
+      .expect(409);
+
+    ctx.mail.sent.length = 0;
+    await ctx
+      .http()
+      .post('/auth/register')
+      .send({ name: 'Not owner', email: 'owner@example.com', password: 'whatever12' })
+      .expect(202);
+    const token = tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email');
+    const v = await ctx.http().post('/auth/email/verify').send({ token }).expect(200);
+    expect(v.body.user.isAdmin).toBe(false);
+    const u = await UserModel.findById(v.body.user.id).lean();
+    expect(u!.googleSub.startsWith('local:')).toBe(true);
+  });
+
+  test('forgot password emails a link that sets a new password and signs out other devices', async () => {
+    ctx.mail.sent.length = 0;
+    await ctx
+      .http()
+      .post('/auth/register')
+      .send({ name: 'Bo', email: 'bo@example.com', password: 'first password' })
+      .expect(202);
+    await ctx
+      .http()
+      .post('/auth/email/verify')
+      .send({ token: tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email') })
+      .expect(200);
+    const before = await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'bo@example.com', password: 'first password' })
+      .expect(200);
+
+    await ctx
+      .http()
+      .post('/auth/password/forgot')
+      .send({ email: 'nobody@example.com' })
+      .expect(204); // same answer
+    await ctx.http().post('/auth/password/forgot').send({ email: 'bo@example.com' }).expect(204);
+    const reset = tokenFrom(ctx.mail.sent.at(-1)!.text, 'reset-password');
+    await ctx
+      .http()
+      .post('/auth/password/reset')
+      .send({ token: reset, password: 'short' })
+      .expect(400);
+    await ctx
+      .http()
+      .post('/auth/password/reset')
+      .send({ token: reset, password: 'second password' })
+      .expect(200);
+    await ctx
+      .http()
+      .post('/auth/password/reset')
+      .send({ token: reset, password: 'third password' })
+      .expect(400); // one use
+
+    await ctx
+      .http()
+      .post('/auth/refresh')
+      .send({ refreshToken: before.body.refreshToken })
+      .expect(401);
+    await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'bo@example.com', password: 'first password' })
+      .expect(401);
+    await ctx
+      .http()
+      .post('/auth/login')
+      .send({ email: 'bo@example.com', password: 'second password' })
+      .expect(200);
+  });
+
+  test('without email set up, sign-up says so instead of failing silently', async () => {
+    ctx.mail.configured = false;
+    try {
+      await ctx
+        .http()
+        .post('/auth/register')
+        .send({ name: 'Cy', email: 'cy@example.com', password: 'a password' })
+        .expect(503);
+    } finally {
+      ctx.mail.configured = true;
+    }
   });
 });

@@ -30,7 +30,11 @@ export function origin(req: Request): string {
   return `${proto}://${host}`;
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+const escapeHtml = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!,
+  );
 
 /**
  * Sharing an assignment or exam with a friend. The sender's server copy is snapshotted; the friend
@@ -40,15 +44,30 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;',
 export class ShareController {
   @Post('shares')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  async create(@CurrentUser() u: AuthedUser, @Req() req: Request, @Body(new ZodPipe(ShareCreateSchema)) b: z.infer<typeof ShareCreateSchema>) {
+  async create(
+    @CurrentUser() u: AuthedUser,
+    @Req() req: Request,
+    @Body(new ZodPipe(ShareCreateSchema)) b: z.infer<typeof ShareCreateSchema>,
+  ) {
     const payload = await snapshotItem(u.userId, b.kind, b.id);
     const now = Date.now();
-    const existing = await ShareModel.findOne({ userId: u.userId, kind: b.kind, itemId: b.id }).lean();
+    const existing = await ShareModel.findOne({
+      userId: u.userId,
+      kind: b.kind,
+      itemId: b.id,
+    }).lean();
     const id = existing?._id ?? token();
     await ShareModel.updateOne(
       { _id: id },
       {
-        $set: { userId: u.userId, kind: b.kind, itemId: b.id, payload, updatedAt: now, expiresAt: new Date(now + TTL_MS) },
+        $set: {
+          userId: u.userId,
+          kind: b.kind,
+          itemId: b.id,
+          payload,
+          updatedAt: now,
+          expiresAt: new Date(now + TTL_MS),
+        },
         $setOnInsert: { createdAt: now, opens: 0 },
       },
       { upsert: true },
@@ -58,7 +77,11 @@ export class ShareController {
 
   @Get('shares/:token')
   async get(@Param('token') t: string): Promise<SharedItem> {
-    const doc = await ShareModel.findOneAndUpdate({ _id: validToken(t), expiresAt: { $gt: new Date() } }, { $inc: { opens: 1 } }, { new: true }).lean();
+    const doc = await ShareModel.findOneAndUpdate(
+      { _id: validToken(t), expiresAt: { $gt: new Date() } },
+      { $inc: { opens: 1 } },
+      { new: true },
+    ).lean();
     if (!doc) throw new NotFoundException('This link has expired or was removed.');
     return { ...(doc.payload as unknown as Omit<SharedItem, 'token'>), token: doc._id };
   }
@@ -66,8 +89,13 @@ export class ShareController {
   /** Download URL for one attachment of a share, signed with the sender's storage (expires in 1 h). */
   @Get('shares/:token/files/:fileId')
   async file(@Param('token') t: string, @Param('fileId') fileId: string) {
-    const doc = await ShareModel.findOne({ _id: validToken(t), expiresAt: { $gt: new Date() } }).lean();
-    const files = ((doc?.payload as { files?: { id: string }[] } | undefined)?.files ?? []).map((f) => f.id);
+    const doc = await ShareModel.findOne({
+      _id: validToken(t),
+      expiresAt: { $gt: new Date() },
+    }).lean();
+    const files = ((doc?.payload as { files?: { id: string }[] } | undefined)?.files ?? []).map(
+      (f) => f.id,
+    );
     if (!doc || !files.includes(fileId)) throw new NotFoundException();
     return sharedFileDownload(doc.userId, fileId);
   }
@@ -80,7 +108,10 @@ export class ShareController {
   @Header('X-Robots-Tag', 'noindex')
   landing(@Param('token') t: string): string {
     const tok = ShareTokenSchema.safeParse(t).success ? t : '';
-    return landingHtml(tok ? `share/${tok}` : null, 'A friend shared an assignment, exam or lecture with you. It opens in the Duely app.');
+    return landingHtml(
+      tok ? `share/${tok}` : null,
+      'A friend shared an assignment, exam or lecture with you. It opens in the Duely app.',
+    );
   }
 }
 

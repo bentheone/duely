@@ -10,7 +10,9 @@ export default function OnboardingLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: c.bg },
         animation: 'slide_from_right',
-        ...(Platform.OS === 'android' ? { statusBarStyle: scheme === 'dark' ? 'light' : 'dark' } : {}),
+        ...(Platform.OS === 'android'
+          ? { statusBarStyle: scheme === 'dark' ? 'light' : 'dark' }
+          : {}),
       }}
     />
   );

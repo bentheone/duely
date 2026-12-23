@@ -1,10 +1,25 @@
-import { DEFAULT_SETTINGS, NOTIFICATION_HORIZON_DAYS, EXAM_TYPE_LABELS, type UserSettings } from './constants';
+import {
+  DEFAULT_SETTINGS,
+  NOTIFICATION_HORIZON_DAYS,
+  EXAM_TYPE_LABELS,
+  type UserSettings,
+} from './constants';
 import { isAssignmentOpen } from './progress';
 import { DAY, MINUTE, formatHHMM, parseIsoDuration, zonedDayAt } from './time';
 import { notAttendedClassIds } from './attendance';
-import type { Assignment, Attendance, ClassSession, Course, Exam, Lecture, MissedCheckLog, Session } from './types';
+import type {
+  Assignment,
+  Attendance,
+  ClassSession,
+  Course,
+  Exam,
+  Lecture,
+  MissedCheckLog,
+  Session,
+} from './types';
 
-export type NotificationKind = 'due' | 'exam' | 'session' | 'classEnd' | 'lectureLog' | 'lectureRecap';
+export type NotificationKind =
+  'due' | 'exam' | 'session' | 'classEnd' | 'lectureLog' | 'lectureRecap';
 
 export interface PlannedNotification {
   id: string;
@@ -22,15 +37,25 @@ export interface PlanInput {
   tz: string;
   settings: UserSettings;
   courses: CourseLite[];
-  assignments: Pick<Assignment, 'id' | 'courseId' | 'title' | 'dueAt' | 'status' | 'reminderOffsets' | 'deletedAt'>[];
+  assignments: Pick<
+    Assignment,
+    'id' | 'courseId' | 'title' | 'dueAt' | 'status' | 'reminderOffsets' | 'deletedAt'
+  >[];
   exams: Pick<Exam, 'id' | 'courseId' | 'type' | 'startsAt' | 'room' | 'deletedAt'>[];
   sessions: Pick<Session, 'id' | 'title' | 'start' | 'status' | 'deletedAt'>[];
-  classSessions: (Pick<ClassSession, 'id' | 'courseId' | 'end' | 'deletedAt'> & Partial<Pick<ClassSession, 'start'>>)[];
-  lectures?: Pick<Lecture, 'id' | 'courseId' | 'classSessionId' | 'at' | 'title' | 'topics' | 'deletedAt'>[];
+  classSessions: (Pick<ClassSession, 'id' | 'courseId' | 'end' | 'deletedAt'> &
+    Partial<Pick<ClassSession, 'start'>>)[];
+  lectures?: Pick<
+    Lecture,
+    'id' | 'courseId' | 'classSessionId' | 'at' | 'title' | 'topics' | 'deletedAt'
+  >[];
   /** Class-end prompts already answered (by classSessionId). */
   answeredClassSessionIds?: Set<string>;
   /** Classes marked missed/cancelled: no "log the lecture" or "new assignment?" prompt for them. */
-  attendance?: Pick<Attendance, 'id' | 'classSessionId' | 'courseId' | 'status' | 'at' | 'updatedAt' | 'deletedAt'>[];
+  attendance?: Pick<
+    Attendance,
+    'id' | 'classSessionId' | 'courseId' | 'status' | 'at' | 'updatedAt' | 'deletedAt'
+  >[];
 }
 
 /** Times for one assignment's due reminders (§8.2). */
@@ -73,8 +98,15 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
     if (!c) continue;
     const offsets = a.reminderOffsets ?? settings.reminders.dueOffsets;
     for (const at of dueReminderTimes(a.dueAt, offsets, settings.reminders.morningTime, tz)) {
-      const days = Math.round((zonedDayAt(a.dueAt, tz, 0, '00:00') - zonedDayAt(at, tz, 0, '00:00')) / DAY);
-      const when = days === 0 ? `today ${formatHHMM(a.dueAt, tz)}` : days === 1 ? 'tomorrow' : `in ${days} days`;
+      const days = Math.round(
+        (zonedDayAt(a.dueAt, tz, 0, '00:00') - zonedDayAt(at, tz, 0, '00:00')) / DAY,
+      );
+      const when =
+        days === 0
+          ? `today ${formatHHMM(a.dueAt, tz)}`
+          : days === 1
+            ? 'tomorrow'
+            : `in ${days} days`;
       push({
         id: `due-${a.id}-${at}`,
         at,
@@ -145,7 +177,12 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
 }
 
 /** "Log the lecture" after class (unless logged) and "Recap last lecture" before the next class. */
-function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>, skipped: Set<string>, push: (n: PlannedNotification) => void) {
+function planLectureReminders(
+  input: PlanInput,
+  active: Map<string, CourseLite>,
+  skipped: Set<string>,
+  push: (n: PlannedNotification) => void,
+) {
   const prefs = input.settings.lectures ?? DEFAULT_SETTINGS.lectures;
   const lectures = (input.lectures ?? []).filter((l) => !l.deletedAt);
   const logged = new Set(lectures.map((l) => l.classSessionId).filter(Boolean));
@@ -160,7 +197,12 @@ function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>,
         kind: 'lectureLog',
         title: `Log today’s ${c.shortName} lecture`,
         body: 'Main topics, notes, photos — a minute now saves an hour later.',
-        data: { url: `duely://lecture/new?courseId=${c.id}&classSessionId=${cs.id}`, courseId: c.id, classSessionId: cs.id, classStart: String(cs.start ?? cs.end) },
+        data: {
+          url: `duely://lecture/new?courseId=${c.id}&classSessionId=${cs.id}`,
+          courseId: c.id,
+          classSessionId: cs.id,
+          classStart: String(cs.start ?? cs.end),
+        },
       });
     }
     if (prefs.recapReminder && cs.start != null) {
@@ -168,7 +210,9 @@ function planLectureReminders(input: PlanInput, active: Map<string, CourseLite>,
         .filter((l) => l.courseId === cs.courseId && l.at < cs.start! - 30 * MINUTE)
         .sort((a, b) => b.at - a.at)[0];
       if (last) {
-        const topics = last.topics.length ? last.topics.slice(0, 3).join(' · ') : last.title || 'Your notes from last time';
+        const topics = last.topics.length
+          ? last.topics.slice(0, 3).join(' · ')
+          : last.title || 'Your notes from last time';
         push({
           id: `lecturerecap-${cs.id}-${last.id}`,
           at: cs.start - prefs.recapLeadMinutes * MINUTE,
@@ -201,7 +245,10 @@ export function coursesNeedingReview(
       semesterStart ?? 0,
       ...assignments.filter((a) => a.courseId === c.id && !a.deletedAt).map((a) => a.createdAt),
       ...logs
-        .filter((l) => l.courseId === c.id && !l.deletedAt && (l.answer === 'none' || l.answer === 'added'))
+        .filter(
+          (l) =>
+            l.courseId === c.id && !l.deletedAt && (l.answer === 'none' || l.answer === 'added'),
+        )
         .map((l) => l.at),
     );
     const daysQuiet = last > 0 ? Math.floor((now - last) / DAY) : quietDays;

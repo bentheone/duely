@@ -1,6 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { z } from 'zod';
-import { AuthGoogleSchema, DEFAULT_SETTINGS, DEFAULT_TIMEZONE, RefreshSchema, uuidv7, type AuthTokens } from '@duely/shared';
+import {
+  AuthGoogleSchema,
+  DEFAULT_SETTINGS,
+  DEFAULT_TIMEZONE,
+  RefreshSchema,
+  uuidv7,
+  type AuthTokens,
+} from '@duely/shared';
 import { CurrentUser, Public, ZodPipe, type AuthedUser } from '../common/http';
 import { encrypt } from '../common/crypto';
 import { ApiTokenModel, IntegrationAccountModel, UserModel } from '../db/models';
@@ -25,7 +43,9 @@ export class AuthController {
   async google_(@Body(new ZodPipe(AuthGoogleSchema)) body: GoogleBody) {
     // Web/desktop: Google's redirect gives only a code; exchange it first and verify the ID token it returns.
     const webExchange =
-      !body.idToken && body.serverAuthCode ? await this.google.exchangeCode(body.serverAuthCode, allowedRedirectUri(body.redirectUri)) : null;
+      !body.idToken && body.serverAuthCode
+        ? await this.google.exchangeCode(body.serverAuthCode, allowedRedirectUri(body.redirectUri))
+        : null;
     const idToken = body.idToken ?? webExchange?.idToken;
     if (!idToken) throw new UnauthorizedException('Google did not return an ID token');
     const profile = await this.google.verifyIdToken(idToken);
@@ -47,7 +67,14 @@ export class AuthController {
     } else {
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { email: profile.email, name: profile.name, avatarUrl: profile.picture ?? null, updatedAt: now } },
+        {
+          $set: {
+            email: profile.email,
+            name: profile.name,
+            avatarUrl: profile.picture ?? null,
+            updatedAt: now,
+          },
+        },
       );
     }
 
@@ -59,7 +86,12 @@ export class AuthController {
       if (ex.scopes.length) set.scopes = [...new Set([...(acc?.scopes ?? []), ...ex.scopes])];
     }
     if (!acc) {
-      await IntegrationAccountModel.create({ _id: uuidv7(), userId: user._id, provider: 'google', ...set });
+      await IntegrationAccountModel.create({
+        _id: uuidv7(),
+        userId: user._id,
+        provider: 'google',
+        ...set,
+      });
     } else if (Object.keys(set).length) {
       await IntegrationAccountModel.updateOne({ _id: acc._id }, { $set: set });
     }
@@ -95,20 +127,34 @@ export class AuthController {
   // ---- v2: personal API tokens for non-interactive clients (Mac helper) ----
 
   @Post('tokens')
-  createToken(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(z.object({ name: z.string().min(1).max(60) }))) b: { name: string }) {
+  createToken(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(z.object({ name: z.string().min(1).max(60) }))) b: { name: string },
+  ) {
     return this.tokens.createPat(u.userId, b.name);
   }
 
   @Get('tokens')
   async listTokens(@CurrentUser() u: AuthedUser) {
-    const rows = await ApiTokenModel.find({ userId: u.userId, revokedAt: null }).sort({ createdAt: -1 }).lean();
-    return rows.map((r) => ({ id: r._id, name: r.name, prefix: r.prefix, createdAt: r.createdAt, lastUsedAt: r.lastUsedAt }));
+    const rows = await ApiTokenModel.find({ userId: u.userId, revokedAt: null })
+      .sort({ createdAt: -1 })
+      .lean();
+    return rows.map((r) => ({
+      id: r._id,
+      name: r.name,
+      prefix: r.prefix,
+      createdAt: r.createdAt,
+      lastUsedAt: r.lastUsedAt,
+    }));
   }
 
   @Delete('tokens/:id')
   @HttpCode(204)
   async deleteToken(@CurrentUser() u: AuthedUser, @Param('id') id: string) {
-    const r = await ApiTokenModel.updateOne({ _id: id, userId: u.userId, revokedAt: null }, { $set: { revokedAt: Date.now() } });
+    const r = await ApiTokenModel.updateOne(
+      { _id: id, userId: u.userId, revokedAt: null },
+      { $set: { revokedAt: Date.now() } },
+    );
     if (r.matchedCount === 0) throw new NotFoundException();
   }
 }

@@ -25,7 +25,13 @@ import {
 } from '@duely/shared';
 import type { z } from 'zod';
 import { CurrentUser, Public, ZodPipe, type AuthedUser } from '../common/http';
-import { AccessRequestModel, FeedbackModel, UserModel, type AccessRequestDoc } from '../db/models';
+import {
+  AccessRequestModel,
+  FeedbackModel,
+  UserModel,
+  type AccessRequestDoc,
+  LOCAL_SUB_PREFIX,
+} from '../db/models';
 import { config } from '../config';
 import { isAdminEmail } from '../me/me.controller';
 import { MAILER, brandedEmail, type Mailer } from '../mail/mailer';
@@ -64,12 +70,24 @@ export class AccessRequestController {
       await AccessRequestModel.updateOne(
         { _id: existing._id },
         {
-          $set: { updatedAt: now, ...(body.name ? { name: body.name } : {}), ...(existing.status === 'dismissed' ? { status: 'pending' } : {}) },
+          $set: {
+            updatedAt: now,
+            ...(body.name ? { name: body.name } : {}),
+            ...(existing.status === 'dismissed' ? { status: 'pending' } : {}),
+          },
           $inc: { requests: 1 },
         },
       );
     } else {
-      await AccessRequestModel.create({ _id: uuidv7(), email: body.email, name: body.name ?? null, status: 'pending', requests: 1, createdAt: now, updatedAt: now });
+      await AccessRequestModel.create({
+        _id: uuidv7(),
+        email: body.email,
+        name: body.name ?? null,
+        status: 'pending',
+        requests: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
       // Tell the admins so they can add the email in Google Cloud → OAuth consent screen → Test users.
       if (this.mailer.configured) {
         const admins = config().adminEmails;
@@ -81,8 +99,14 @@ export class AccessRequestController {
               text: `${body.name ? `${body.name} ` : ''}<${body.email}> asked to use Duely.\nAdd them as a test user in Google Cloud, then tap Notify in Duely → Admin.`,
               html: brandedEmail({
                 title: 'New access request',
-                lines: [`${body.name ? `${body.name} · ` : ''}${body.email}`, 'Add them as a test user in Google Cloud, then tap Notify in Duely → Admin.'],
-                button: { label: 'Open test users', url: 'https://console.cloud.google.com/auth/audience' },
+                lines: [
+                  `${body.name ? `${body.name} · ` : ''}${body.email}`,
+                  'Add them as a test user in Google Cloud, then tap Notify in Duely → Admin.',
+                ],
+                button: {
+                  label: 'Open test users',
+                  url: 'https://console.cloud.google.com/auth/audience',
+                },
               }),
             })
             .catch((e: Error) => this.log.warn(`admin notify failed: ${e.message}`));
@@ -98,7 +122,10 @@ export class FeedbackController {
   @Post()
   @HttpCode(201)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async create(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(FeedbackBodySchema)) body: FeedbackBody) {
+  async create(
+    @CurrentUser() u: AuthedUser,
+    @Body(new ZodPipe(FeedbackBodySchema)) body: FeedbackBody,
+  ) {
     const id = uuidv7();
     await FeedbackModel.create({
       _id: id,
@@ -120,8 +147,10 @@ export class AdminController {
   constructor(@Inject(MAILER) private readonly mailer: Mailer) {}
 
   private async assertAdmin(u: AuthedUser) {
-    const user = await UserModel.findById(u.userId, { email: 1 }).lean();
-    if (!user || !isAdminEmail(user.email)) throw new ForbiddenException('Admins only');
+    const user = await UserModel.findById(u.userId, { email: 1, googleSub: 1 }).lean();
+    // Admin rights come from a Google-verified email only, never from an email-and-password account.
+    if (!user || user.googleSub.startsWith(LOCAL_SUB_PREFIX) || !isAdminEmail(user.email))
+      throw new ForbiddenException('Admins only');
   }
 
   @Get('summary')
@@ -131,7 +160,11 @@ export class AdminController {
       AccessRequestModel.countDocuments({ status: 'pending' }),
       FeedbackModel.countDocuments({ read: false }),
     ]);
-    return { pendingRequests: pending, unreadFeedback: unread, emailConfigured: this.mailer.configured };
+    return {
+      pendingRequests: pending,
+      unreadFeedback: unread,
+      emailConfigured: this.mailer.configured,
+    };
   }
 
   @Get('access-requests')
@@ -148,7 +181,11 @@ export class AdminController {
     @Body(new ZodPipe(AccessRequestPatchSchema)) body: { status: AccessRequest['status'] },
   ): Promise<AccessRequest> {
     await this.assertAdmin(u);
-    const doc = await AccessRequestModel.findOneAndUpdate({ _id: id }, { $set: { status: body.status, updatedAt: Date.now() } }, { new: true }).lean();
+    const doc = await AccessRequestModel.findOneAndUpdate(
+      { _id: id },
+      { $set: { status: body.status, updatedAt: Date.now() } },
+      { new: true },
+    ).lean();
     if (!doc) throw new NotFoundException();
     return toRequest(doc);
   }
@@ -160,7 +197,10 @@ export class AdminController {
     await this.assertAdmin(u);
     const doc = await AccessRequestModel.findById(id).lean();
     if (!doc) throw new NotFoundException();
-    if (!this.mailer.configured) throw new ServiceUnavailableException("Email isn't set up on the server (SMTP_HOST, SMTP_USER, SMTP_PASS).");
+    if (!this.mailer.configured)
+      throw new ServiceUnavailableException(
+        "Email isn't set up on the server (SMTP_HOST, SMTP_USER, SMTP_PASS).",
+      );
     const download = config().appDownloadUrl;
     const lines = [
       `${doc.name ? `Hi ${doc.name.split(' ')[0]}, you` : 'You'}'re now on the Duely testers list.`,
@@ -171,10 +211,18 @@ export class AdminController {
       to: doc.email,
       subject: "You're in — sign in to Duely",
       text: `${lines.join('\n')}${download ? `\n${download}` : ''}`,
-      html: brandedEmail({ title: "You're in", lines, button: download ? { label: 'Get Duely', url: download } : undefined }),
+      html: brandedEmail({
+        title: "You're in",
+        lines,
+        button: download ? { label: 'Get Duely', url: download } : undefined,
+      }),
     });
     const now = Date.now();
-    const updated = await AccessRequestModel.findOneAndUpdate({ _id: id }, { $set: { status: 'notified', notifiedAt: now, updatedAt: now } }, { new: true }).lean();
+    const updated = await AccessRequestModel.findOneAndUpdate(
+      { _id: id },
+      { $set: { status: 'notified', notifiedAt: now, updatedAt: now } },
+      { new: true },
+    ).lean();
     return toRequest(updated!);
   }
 
@@ -189,7 +237,10 @@ export class AdminController {
   async listFeedback(@CurrentUser() u: AuthedUser): Promise<FeedbackItem[]> {
     await this.assertAdmin(u);
     const rows = await FeedbackModel.find({}).sort({ createdAt: -1 }).limit(500).lean();
-    const users = await UserModel.find({ _id: { $in: [...new Set(rows.map((r) => r.userId))] } }, { email: 1, name: 1 }).lean();
+    const users = await UserModel.find(
+      { _id: { $in: [...new Set(rows.map((r) => r.userId))] } },
+      { email: 1, name: 1 },
+    ).lean();
     const byId = new Map(users.map((x) => [x._id, x]));
     return rows.map((r) => ({
       id: r._id,
@@ -206,7 +257,11 @@ export class AdminController {
 
   @Patch('feedback/:id')
   @HttpCode(204)
-  async patchFeedback(@CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(FeedbackPatchSchema)) body: { read: boolean }) {
+  async patchFeedback(
+    @CurrentUser() u: AuthedUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(FeedbackPatchSchema)) body: { read: boolean },
+  ) {
     await this.assertAdmin(u);
     const r = await FeedbackModel.updateOne({ _id: id }, { $set: { read: body.read } });
     if (r.matchedCount === 0) throw new NotFoundException();

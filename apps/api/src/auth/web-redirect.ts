@@ -14,7 +14,12 @@ export function allowedRedirectUri(uri: string | undefined): string {
   } catch {
     throw new BadRequestException('Invalid redirect URI');
   }
-  if (url.pathname !== WEB_OAUTH_CALLBACK_PATH || url.search || url.hash || !webOrigins().includes(url.origin)) {
+  if (
+    url.pathname !== WEB_OAUTH_CALLBACK_PATH ||
+    url.search ||
+    url.hash ||
+    !webOrigins().includes(url.origin)
+  ) {
     throw new BadRequestException('Redirect URI not allowed');
   }
   return `${url.origin}${WEB_OAUTH_CALLBACK_PATH}`;

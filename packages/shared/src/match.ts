@@ -1,10 +1,30 @@
 import type { Course } from './types';
 
-type CourseMatchable = Pick<Course, 'id' | 'shortName' | 'code' | 'title' | 'matchRules' | 'status' | 'deletedAt'>;
+type CourseMatchable = Pick<
+  Course,
+  'id' | 'shortName' | 'code' | 'title' | 'matchRules' | 'status' | 'deletedAt'
+>;
 
 const STOP = new Set([
-  'and', 'the', 'of', 'to', 'in', 'for', 'a', 'an', 'on', 'with', 'introduction', 'intro',
-  'i', 'ii', 'iii', 'class', 'lecture', 'lab', 'course',
+  'and',
+  'the',
+  'of',
+  'to',
+  'in',
+  'for',
+  'a',
+  'an',
+  'on',
+  'with',
+  'introduction',
+  'intro',
+  'i',
+  'ii',
+  'iii',
+  'class',
+  'lecture',
+  'lab',
+  'course',
 ]);
 
 /** Default match rules for a course: code w/ + w/o space, short name, meaningful title words. */
@@ -58,7 +78,8 @@ export function matchCourse(
       for (const tok of courseTokens(c)) {
         // Single-letter names ("C") only match in the title to avoid noise.
         if (tok.length < 2 && field !== text.title) continue;
-        if (wordRegex(tok).test(field) && (!best || tok.length > best.len)) best = { c, len: tok.length };
+        if (wordRegex(tok).test(field) && (!best || tok.length > best.len))
+          best = { c, len: tok.length };
       }
     }
     if (best) return best.c;

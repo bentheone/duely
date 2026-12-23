@@ -28,7 +28,9 @@ export function mergeIntervals(list: Interval[]): Interval[] {
 }
 
 /** Free gaps per local day within work hours, minus busy, of at least minGap. */
-export function freeGaps(input: Omit<SlotFinderInput, 'totalMinutes' | 'preferredMinutes'>): Interval[][] {
+export function freeGaps(
+  input: Omit<SlotFinderInput, 'totalMinutes' | 'preferredMinutes'>,
+): Interval[][] {
   const minGap = (input.minGapMinutes ?? 45) * MINUTE;
   const round = (input.roundToMinutes ?? 15) * MINUTE;
   const busy = mergeIntervals(input.busy);
@@ -105,7 +107,8 @@ export function findFreeSlots(input: SlotFinderInput): Interval[] {
 }
 
 /** Number of free gaps (≥ minGap) between from and before — "3 free slots before Thu". */
-export function countFreeSlots(input: Omit<SlotFinderInput, 'totalMinutes' | 'preferredMinutes'>): number {
+export function countFreeSlots(
+  input: Omit<SlotFinderInput, 'totalMinutes' | 'preferredMinutes'>,
+): number {
   return freeGaps(input).reduce((n, g) => n + g.length, 0);
 }
-
