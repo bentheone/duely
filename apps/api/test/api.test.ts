@@ -76,6 +76,18 @@ describe('auth', () => {
     expect(me.body.google.connected).toBe(true);
   });
 
+  test('web sign-in: popup code with redirect "postmessage" and no ID token', async () => {
+    const r = await ctx
+      .http()
+      .post('/auth/google')
+      .send({ serverAuthCode: 'webuser', redirectUri: 'postmessage', timezone: 'Africa/Kigali' })
+      .expect(200);
+    expect(r.body.user.email).toBe('webuser@example.com');
+    expect(r.body.google.connected).toBe(true);
+    // A code without "postmessage" and without an ID token is refused.
+    await ctx.http().post('/auth/google').send({ serverAuthCode: 'webuser' }).expect(400);
+  });
+
   test('refresh rotation + reuse detection revokes the family', async () => {
     const t = await ctx.signIn('auth2');
     const r1 = await ctx.http().post('/auth/refresh').send({ refreshToken: t.refreshToken }).expect(200);

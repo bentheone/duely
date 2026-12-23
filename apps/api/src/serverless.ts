@@ -6,7 +6,16 @@ import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './app.module';
 
 export function configureApp(app: INestApplication): INestApplication {
-  app.enableCors({ origin: false });
+  // The web and desktop apps call the API from the browser; only their origins are allowed.
+  const origins = (process.env.WEB_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  app.enableCors(
+    origins.length
+      ? { origin: origins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }
+      : { origin: false },
+  );
   app.enableShutdownHooks();
   return app;
 }

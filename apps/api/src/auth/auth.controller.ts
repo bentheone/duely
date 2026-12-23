@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGoogleSchema, DEFAULT_SETTINGS, DEFAULT_TIMEZONE, RefreshSchema, uuidv7, type AuthTokens } from '@duely/shared';
 import { CurrentUser, Public, ZodPipe, type AuthedUser } from '../common/http';
@@ -22,7 +22,12 @@ export class AuthController {
   @Post('google')
   @HttpCode(200)
   async google_(@Body(new ZodPipe(AuthGoogleSchema)) body: GoogleBody) {
-    const profile = await this.google.verifyIdToken(body.idToken);
+    // Web: the popup gives only a code; exchange it first and verify the ID token Google returns.
+    const webExchange =
+      !body.idToken && body.serverAuthCode ? await this.google.exchangeCode(body.serverAuthCode, body.redirectUri) : null;
+    const idToken = body.idToken ?? webExchange?.idToken;
+    if (!idToken) throw new UnauthorizedException('Google did not return an ID token');
+    const profile = await this.google.verifyIdToken(idToken);
     const now = Date.now();
     let user = await UserModel.findOne({ googleSub: profile.sub }).lean();
     if (!user) {
@@ -48,7 +53,7 @@ export class AuthController {
     const acc = await IntegrationAccountModel.findOne({ userId: user._id }).lean();
     const set: Record<string, unknown> = {};
     if (body.serverAuthCode) {
-      const ex = await this.google.exchangeCode(body.serverAuthCode);
+      const ex = webExchange ?? (await this.google.exchangeCode(body.serverAuthCode));
       if (ex.refreshToken) set.refreshTokenEnc = encrypt(ex.refreshToken);
       if (ex.scopes.length) set.scopes = [...new Set([...(acc?.scopes ?? []), ...ex.scopes])];
     }

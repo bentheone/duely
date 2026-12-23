@@ -336,11 +336,17 @@ export const CalendarsPutSchema = z.object({
   busyCalendarIds: z.array(z.string()).max(20),
 });
 
-export const AuthGoogleSchema = z.object({
-  idToken: z.string().min(10),
-  serverAuthCode: z.string().min(4).optional(),
-  timezone: z.string().optional(),
-});
+export const AuthGoogleSchema = z
+  .object({
+    idToken: z.string().min(10).optional(),
+    serverAuthCode: z.string().min(4).optional(),
+    /** "postmessage" for codes from the web app's Google popup (no ID token there). */
+    redirectUri: z.literal('postmessage').optional(),
+    timezone: z.string().optional(),
+  })
+  .refine((b) => !!b.idToken || (!!b.serverAuthCode && b.redirectUri === 'postmessage'), {
+    message: 'idToken, or serverAuthCode with redirectUri "postmessage", is required',
+  });
 export const RefreshSchema = z.object({ refreshToken: z.string().min(10) });
 
 // ---- Access requests (people Google blocks while the OAuth app is in Testing) ----

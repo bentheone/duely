@@ -144,7 +144,8 @@ export async function setup(): Promise<TestCtx> {
         if (!sub) throw new Error('bad');
         return { sub, email: email ?? `${sub}@example.com`, name: sub };
       },
-      exchangeCode: async () => ({
+      exchangeCode: async (code: string, redirectUri?: string) => ({
+        idToken: redirectUri === 'postmessage' ? `id:${code}` : undefined,
         refreshToken: 'google-refresh',
         scopes: ['https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/tasks'],
       }),

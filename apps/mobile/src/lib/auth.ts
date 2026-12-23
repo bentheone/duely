@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import type { AuthTokens, User } from '@duely/shared';
 import { api, getTokens, setTokens } from './api';
@@ -27,11 +28,16 @@ export async function signInWithGoogle(): Promise<AuthResponse | null> {
   if (!configured) configure();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const res = await GoogleSignin.signIn();
-  if (res.type !== 'success' || !res.data.idToken) return null;
+  if (res.type !== 'success') return null;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // Web: Google's popup returns only a code; the API exchanges it ("postmessage") and reads the ID token.
+  const web = Platform.OS === 'web';
+  if (web ? !res.data.serverAuthCode : !res.data.idToken) return null;
   const auth = await api<AuthResponse>('/auth/google', {
     auth: false,
-    body: { idToken: res.data.idToken, serverAuthCode: res.data.serverAuthCode ?? undefined, timezone },
+    body: web
+      ? { serverAuthCode: res.data.serverAuthCode!, redirectUri: 'postmessage', timezone }
+      : { idToken: res.data.idToken!, serverAuthCode: res.data.serverAuthCode ?? undefined, timezone },
   });
   await setTokens({ accessToken: auth.accessToken, refreshToken: auth.refreshToken, accessExpiresAt: auth.accessExpiresAt });
   const st = useApp.getState();
@@ -57,7 +63,9 @@ export async function grantDriveScope(): Promise<boolean> {
     code = r.type === 'success' ? r.data.serverAuthCode : null;
   }
   if (!code) return false;
-  const out = await api<{ scopes: string[] }>('/integrations/google/code', { body: { serverAuthCode: code } });
+  const out = await api<{ scopes: string[] }>('/integrations/google/code', {
+    body: Platform.OS === 'web' ? { serverAuthCode: code, redirectUri: 'postmessage' } : { serverAuthCode: code },
+  });
   const st = useApp.getState();
   if (st.user) st.setUser(st.user, { connected: true, scopes: out.scopes });
   return out.scopes.includes(DRIVE_SCOPE);
