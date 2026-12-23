@@ -1,9 +1,29 @@
 import React, { useState } from 'react';
 import { Alert, Text, TextInput, View } from 'react-native';
+import { WEB_NO_OUTLINE } from '@/lib/layout';
 import { router } from 'expo-router';
 import { Camera, Paperclip, X } from 'lucide-react-native';
-import { EXAM_TYPE_LABELS, HOUR, SPAN_COLORS, SUBMISSION_LABELS, formatDue, formatHHMM, type Course } from '@duely/shared';
-import { FieldRow, Gap, IconButton, Input, OptionList, PillButton, Screen, Segmented, Sheet, T } from '@/components/ui';
+import {
+  EXAM_TYPE_LABELS,
+  HOUR,
+  SPAN_COLORS,
+  SUBMISSION_LABELS,
+  formatDue,
+  formatHHMM,
+  type Course,
+} from '@duely/shared';
+import {
+  FieldRow,
+  Gap,
+  IconButton,
+  Input,
+  OptionList,
+  PillButton,
+  Screen,
+  Segmented,
+  Sheet,
+  T,
+} from '@/components/ui';
 import { pickDateTime } from '@/components/pickers';
 import { RemindersSheet } from './RemindersSheet';
 import { EXAM_TYPE_OPTIONS, SUBMISSION_OPTIONS, remindersLabel } from './fieldOptions';
@@ -30,7 +50,15 @@ export interface QuickAddProps {
 type SheetKind = null | 'course' | 'submission' | 'type' | 'reminders';
 
 /** §11.3 #3 Quick add: smart text with live coloured spans → editable parsed rows. */
-export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave, pickFiles, scan }: QuickAddProps) {
+export function QuickAdd({
+  courses,
+  tz,
+  defaultOffsets,
+  prefillCourseId,
+  onSave,
+  pickFiles,
+  scan,
+}: QuickAddProps) {
   const { c, scheme, course: courseColor } = useTheme();
   const qa = useQuickAdd(courses, tz, prefillCourseId);
   const v = qa.values;
@@ -50,7 +78,9 @@ export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave,
   }
   if (cursor < qa.text.length) segments.push({ text: qa.text.slice(cursor) });
 
-  const dueLabel = v.dueAt ? `${formatDue(v.dueAt, now, tz)}${formatDue(v.dueAt, now, tz).includes(':') ? '' : ` ${formatHHMM(v.dueAt, tz)}`}` : 'None';
+  const dueLabel = v.dueAt
+    ? `${formatDue(v.dueAt, now, tz)}${formatDue(v.dueAt, now, tz).includes(':') ? '' : ` ${formatHHMM(v.dueAt, tz)}`}`
+    : 'None';
 
   async function save() {
     setSaving(true);
@@ -87,10 +117,23 @@ export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave,
         accessibilityLabel="Describe it"
         autoFocus
         multiline
-        placeholder={v.mode === 'exam' ? 'Networks midterm 20 nov 8am' : 'PL/SQL lab on cursors fri 5pm group'}
+        placeholder={
+          v.mode === 'exam' ? 'Networks midterm 20 nov 8am' : 'PL/SQL lab on cursors fri 5pm group'
+        }
         placeholderTextColor={c.faint}
         onChangeText={qa.setText}
-        style={{ fontFamily: FONTS.display, fontSize: 28, lineHeight: 36, color: c.text, minHeight: 110, textAlignVertical: 'top', padding: 0 }}
+        style={[
+          {
+            fontFamily: FONTS.display,
+            fontSize: 28,
+            lineHeight: 36,
+            color: c.text,
+            minHeight: 110,
+            textAlignVertical: 'top',
+            padding: 0,
+          },
+          WEB_NO_OUTLINE,
+        ]}
       >
         {segments.map((s, i) => (
           <Text key={i} style={s.color ? { color: s.color } : undefined}>
@@ -125,19 +168,46 @@ export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave,
             valueColor={v.parsed.kind ? SPAN_COLORS.kind[scheme] : undefined}
             onPress={() => qa.override({ kind: v.kind === 'group' ? 'individual' : 'group' })}
           />
-          <FieldRow label="Submission" value={SUBMISSION_LABELS[v.submission]} onPress={() => setSheet('submission')} />
-          <FieldRow label="Reminders" value={remindersLabel(v.reminderOffsets)} onPress={() => setSheet('reminders')} />
+          <FieldRow
+            label="Submission"
+            value={SUBMISSION_LABELS[v.submission]}
+            onPress={() => setSheet('submission')}
+          />
+          <FieldRow
+            label="Reminders"
+            value={remindersLabel(v.reminderOffsets)}
+            onPress={() => setSheet('reminders')}
+          />
         </>
       ) : (
         <>
-          <FieldRow testID="row-type" label="Type" value={EXAM_TYPE_LABELS[v.examType]} onPress={() => setSheet('type')} />
-          <FieldRow label="Room" right={<Input value={v.room ?? ''} onChangeText={(t) => qa.override({ room: t })} placeholder="—" style={{ width: 120, textAlign: 'right', backgroundColor: 'transparent' }} accessibilityLabel="Room" />} />
+          <FieldRow
+            testID="row-type"
+            label="Type"
+            value={EXAM_TYPE_LABELS[v.examType]}
+            onPress={() => setSheet('type')}
+          />
+          <FieldRow
+            label="Room"
+            right={
+              <Input
+                value={v.room ?? ''}
+                onChangeText={(t) => qa.override({ room: t })}
+                placeholder="—"
+                style={{ width: 120, textAlign: 'right', backgroundColor: 'transparent' }}
+                accessibilityLabel="Room"
+              />
+            }
+          />
         </>
       )}
       <Gap h={20} />
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         {pickFiles ? (
-          <IconButton label="Attach" onPress={async () => setFiles([...files, ...(await pickFiles())])}>
+          <IconButton
+            label="Attach"
+            onPress={async () => setFiles([...files, ...(await pickFiles())])}
+          >
             <Paperclip size={20} color={c.text} />
           </IconButton>
         ) : null}
@@ -152,7 +222,11 @@ export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave,
             <Camera size={20} color={c.text} />
           </IconButton>
         ) : null}
-        {files.length ? <T v="small" tone="muted">{files.length === 1 ? files[0]!.name : `${files.length} files`}</T> : null}
+        {files.length ? (
+          <T v="small" tone="muted">
+            {files.length === 1 ? files[0]!.name : `${files.length} files`}
+          </T>
+        ) : null}
       </View>
 
       <Sheet visible={sheet === 'course'} onClose={() => setSheet(null)} title="Course">
@@ -185,7 +259,13 @@ export function QuickAdd({ courses, tz, defaultOffsets, prefillCourseId, onSave,
           }}
         />
       </Sheet>
-      <RemindersSheet visible={sheet === 'reminders'} onClose={() => setSheet(null)} value={v.reminderOffsets} defaults={defaultOffsets} onChange={(r) => qa.override({ reminderOffsets: r })} />
+      <RemindersSheet
+        visible={sheet === 'reminders'}
+        onClose={() => setSheet(null)}
+        value={v.reminderOffsets}
+        defaults={defaultOffsets}
+        onChange={(r) => qa.override({ reminderOffsets: r })}
+      />
     </Screen>
   );
 }

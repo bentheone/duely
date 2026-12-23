@@ -126,7 +126,11 @@ function Inner() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
             name="quick-add"
-            options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+            options={
+              wide
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : { presentation: 'fullScreenModal', animation: 'slide_from_bottom' }
+            }
           />
         </Stack>
         <CrashNotice />
