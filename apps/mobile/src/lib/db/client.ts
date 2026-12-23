@@ -1,4 +1,5 @@
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import * as schema from './schema';
 
@@ -18,6 +19,19 @@ export function getDb() {
     orm = makeOrm(raw);
   }
   return orm;
+}
+
+/**
+ * Opens the database before first use. On web, expo-sqlite runs in a worker that must start before
+ * any sync call (a sync call made first blocks the page and the worker never starts), so the first
+ * open there is async. On Android this is the same as getDb().
+ */
+export async function prepareDb() {
+  if (Platform.OS === 'web' && !orm) {
+    const warm = await openDatabaseAsync('duely.db');
+    await warm.closeAsync();
+  }
+  return getDb();
 }
 
 export function getRawDb(): SQLiteDatabase {

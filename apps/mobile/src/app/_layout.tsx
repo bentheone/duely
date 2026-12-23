@@ -16,7 +16,7 @@ import { useFonts, SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-gro
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { setUuidRandomSource } from '@duely/shared';
 import { ThemeProvider, useTheme } from '@/lib/theme';
-import { getDb } from '@/lib/db/client';
+import { prepareDb } from '@/lib/db/client';
 import { getTokens, setSignedOutHandler } from '@/lib/api';
 import { useApp } from '@/lib/store';
 import { onSynced, startSyncTriggers } from '@/lib/sync/engine';
@@ -125,10 +125,11 @@ export default function RootLayout() {
   const theme = useApp((s) => s.user?.settings.theme ?? 'system');
 
   useEffect(() => {
-    getDb();
-    setDbReady(true);
-    setSignedOutHandler(() => useApp.getState().set({ signedIn: false }));
-    void getTokens().then((t) => useApp.getState().hydrate(!!t));
+    void prepareDb().then(() => {
+      setDbReady(true);
+      setSignedOutHandler(() => useApp.getState().set({ signedIn: false }));
+      void getTokens().then((t) => useApp.getState().hydrate(!!t));
+    });
   }, []);
 
   useEffect(() => {
