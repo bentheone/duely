@@ -16,6 +16,7 @@ const WEB_SHIMS = {
   'expo-secure-store': 'secure-store.ts',
   'expo-task-manager': 'task-manager.ts',
   'expo-background-task': 'background-task.ts',
+  'expo-notifications': 'notifications.ts',
 };
 const upstream = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {

@@ -21,6 +21,7 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } fro
 import { Check, ChevronLeft } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { FONTS, SPACE, useTheme } from '@/lib/theme';
+import { useWide, WIDE_CONTENT_MAX } from '@/lib/layout';
 
 // ---------- Text ----------
 
@@ -97,8 +98,12 @@ export function Screen({
       </View>
     ) : null;
   const top = header ? 12 : padTop ? insets.top + SPACE.screenTop - 16 : insets.top + 12;
+  // Big screens: more side padding and a readable max width; no floating tab bar to clear.
+  const wide = useWide();
+  const padX = wide ? 56 : SPACE.screenX;
+  const widthCap = wide ? { width: '100%' as const, maxWidth: WIDE_CONTENT_MAX + padX * 2 } : null;
   const content = (
-    <View style={scroll ? { paddingHorizontal: SPACE.screenX, paddingTop: top, paddingBottom: Math.max(120, insets.bottom + 112) } : { flex: 1, paddingHorizontal: SPACE.screenX, paddingTop: top, paddingBottom: 24 }}>{children}</View>
+    <View style={[scroll ? { paddingHorizontal: padX, paddingTop: top, paddingBottom: wide ? 64 : Math.max(120, insets.bottom + 112) } : { flex: 1, paddingHorizontal: padX, paddingTop: top, paddingBottom: 24 }, widthCap]}>{children}</View>
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>

@@ -17,6 +17,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { setUuidRandomSource } from '@duely/shared';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { prepareDb } from '@/lib/db/client';
+import { seedDemo } from '@/lib/demo';
 import { getTokens, setSignedOutHandler } from '@/lib/api';
 import { useApp } from '@/lib/store';
 import { onSynced, startSyncTriggers } from '@/lib/sync/engine';
@@ -35,8 +36,6 @@ installCrashLogging();
 void SplashScreen.preventAutoHideAsync();
 setUuidRandomSource((bytes) => Crypto.getRandomValues(bytes));
 
-
-
 function Inner() {
   const { c, scheme } = useTheme();
   const signedIn = useApp((s) => s.signedIn);
@@ -44,7 +43,10 @@ function Inner() {
   useEffect(() => {
     if (!signedIn) return;
     safely('initNotifications', initNotifications);
-    safely('notificationActionTask', () => void registerNotificationActionTask().catch(() => undefined));
+    safely(
+      'notificationActionTask',
+      () => void registerNotificationActionTask().catch(() => undefined),
+    );
     const stops: (() => void)[] = [];
     safely('communityAutoSave', () =>
       stops.push(
@@ -75,7 +77,15 @@ function Inner() {
   const navReady = !!useRootNavigationState()?.key;
   const pathname = usePathname();
   useEffect(() => {
-    if (!pending || !navReady || !signedIn || !onboarded || pathname === '/' || pathname.startsWith('/onboarding')) return;
+    if (
+      !pending ||
+      !navReady ||
+      !signedIn ||
+      !onboarded ||
+      pathname === '/' ||
+      pathname.startsWith('/onboarding')
+    )
+      return;
     const t = setTimeout(() => {
       const href = takePendingRoute();
       if (href) router.push(href as never);
@@ -87,7 +97,8 @@ function Inner() {
   // system bar appearance on Android, so set it per screen too and re-apply on resume.
   const barStyle = scheme === 'dark' ? 'light' : 'dark';
   useEffect(() => {
-    const apply = () => RNStatusBar.setBarStyle(barStyle === 'light' ? 'light-content' : 'dark-content', false);
+    const apply = () =>
+      RNStatusBar.setBarStyle(barStyle === 'light' ? 'light-content' : 'dark-content', false);
     apply();
     const sub = AppState.addEventListener('change', (st) => st === 'active' && apply());
     return () => sub.remove();
@@ -105,7 +116,10 @@ function Inner() {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="quick-add" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen
+          name="quick-add"
+          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+        />
       </Stack>
       <CrashNotice />
       {signedIn ? <UpdatePrompt /> : null}
@@ -119,17 +133,24 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ SpaceGrotesk_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [fontsLoaded] = useFonts({
+    SpaceGrotesk_600SemiBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+  });
   const [dbReady, setDbReady] = useState(false);
   const ready = useApp((s) => s.ready);
   const theme = useApp((s) => s.user?.settings.theme ?? 'system');
 
   useEffect(() => {
-    void prepareDb().then(() => {
-      setDbReady(true);
-      setSignedOutHandler(() => useApp.getState().set({ signedIn: false }));
-      void getTokens().then((t) => useApp.getState().hydrate(!!t));
-    });
+    void prepareDb()
+      .then(seedDemo)
+      .then(() => {
+        setDbReady(true);
+        setSignedOutHandler(() => useApp.getState().set({ signedIn: false }));
+        void getTokens().then((t) => useApp.getState().hydrate(!!t));
+      });
   }, []);
 
   useEffect(() => {

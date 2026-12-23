@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { TodayView } from '@/features/TodayView';
 import { buildToday } from '@/features/today';
@@ -37,7 +38,7 @@ export default function Today() {
       classEnded={classEnded}
       avatarUrl={user?.avatarUrl}
       initial={user?.name?.slice(0, 1)}
-      status={syncError === 'offline' ? 'Offline — changes are saved on this phone' : syncError ? 'Sync paused — pull to retry' : null}
+      status={syncError === 'offline' ? `Offline — changes are saved on this ${Platform.OS === 'web' ? 'device' : 'phone'}` : syncError ? 'Sync paused — pull to retry' : null}
       onRefresh={() => syncNow({ forceGoogle: true })}
       onOpen={(href) => router.push(href as never)}
       onAvatar={() => router.push('/courses')}

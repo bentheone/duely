@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { BUILD_NUMBER, UPDATES_REPO } from './config';
 import { getMetaJson, setMetaJson } from './db/repo';
@@ -53,6 +54,8 @@ export function parseRelease(r: unknown, current: number): AvailableUpdate | nul
 }
 
 export async function checkForUpdate(opts: { force?: boolean } = {}): Promise<AvailableUpdate | null> {
+  // APK updates are Android-only; the web app is always the latest deploy.
+  if (Platform.OS !== 'android') return null;
   const cached = getMetaJson<{ at: number; update: AvailableUpdate | null; dismissed?: number } | null>('updateCheck', null);
   useUpdates.setState({ dismissedBuild: cached?.dismissed ?? 0 });
   if (!opts.force && cached && Date.now() - cached.at < CHECK_EVERY) {

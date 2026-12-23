@@ -9,6 +9,8 @@ import { CountBadge } from '@/components/CountBadge';
 import { useCommunities } from '@/lib/communityQueries';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
+import { useWide } from '@/lib/layout';
+import { SideBar } from '@/features/desktop/SideBar';
 
 const ICONS: Record<string, { Icon: typeof House; label: string }> = {
   today: { Icon: House, label: 'Today' },
@@ -164,9 +166,13 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function TabsLayout() {
   const signedIn = useApp((s) => s.signedIn);
+  const wide = useWide();
   if (!signedIn) return <Redirect href="/onboarding" />;
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(p) => <TabBar {...p} />}>
+    <Tabs
+      screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom' }}
+      tabBar={(p) => (wide ? <SideBar {...p} /> : <TabBar {...p} />)}
+    >
       <Tabs.Screen name="today" />
       <Tabs.Screen name="assignments" />
       <Tabs.Screen name="lectures" />
