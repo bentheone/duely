@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Pressable, View, Platform } from 'react-native';
 import { Camera, Paperclip } from 'lucide-react-native';
 import type { FileAttachment } from '@duely/shared';
 import { IconButton, T } from './ui';
@@ -14,7 +14,13 @@ function ext(name: string) {
 }
 
 /** File tiles (ext label + name; tap = Open with…) with a subtle upload-state dot (§9.2). */
-export function FileTiles({ ownerType, ownerId }: { ownerType: 'assignment' | 'exam' | 'lecture'; ownerId: string }) {
+export function FileTiles({
+  ownerType,
+  ownerId,
+}: {
+  ownerType: 'assignment' | 'exam' | 'lecture';
+  ownerId: string;
+}) {
   const { c } = useTheme();
   const files = useFiles(ownerType, ownerId);
   const uploads = useApp((s) => s.uploads);
@@ -35,7 +41,12 @@ export function FileTiles({ ownerType, ownerId }: { ownerType: 'assignment' | 'e
     try {
       await openWith(f);
     } catch (e) {
-      Alert.alert('Can’t open file', e instanceof FileUnavailableError ? e.message : `${(e as Error).message || 'Something went wrong'}. Try again.`);
+      Alert.alert(
+        'Can’t open file',
+        e instanceof FileUnavailableError
+          ? e.message
+          : `${(e as Error).message || 'Something went wrong'}. Try again.`,
+      );
     }
   };
 
@@ -58,29 +69,61 @@ export function FileTiles({ ownerType, ownerId }: { ownerType: 'assignment' | 'e
                   { text: 'Remove', style: 'destructive', onPress: () => remove('files', f.id) },
                 ])
               }
-              style={({ pressed }) => ({ width: 104, height: 112, borderRadius: 16, backgroundColor: c.surface, padding: 12, justifyContent: 'space-between', opacity: pressed ? 0.7 : 1 })}
+              style={({ pressed }) => ({
+                width: 104,
+                height: 112,
+                borderRadius: 16,
+                backgroundColor: c.surface,
+                padding: 12,
+                justifyContent: 'space-between',
+                opacity: pressed ? 0.7 : 1,
+              })}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <T v="small" style={{ letterSpacing: 0.5 }}>
                   {ext(f.name)}
                 </T>
-                {dotColor ? <View accessibilityLabel={up?.status === 'error' ? 'Upload failed, retrying' : 'Waiting to upload'} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotColor }} /> : null}
+                {dotColor ? (
+                  <View
+                    accessibilityLabel={
+                      up?.status === 'error' ? 'Upload failed, retrying' : 'Waiting to upload'
+                    }
+                    style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotColor }}
+                  />
+                ) : null}
               </View>
               <T v="small" tone="muted" numberOfLines={3}>
                 {f.name}
               </T>
-              {up?.status === 'uploading' ? <View style={{ height: 2, width: `${Math.round((up.progress ?? 0) * 100)}%`, backgroundColor: c.text }} /> : null}
+              {up?.status === 'uploading' ? (
+                <View
+                  style={{
+                    height: 2,
+                    width: `${Math.round((up.progress ?? 0) * 100)}%`,
+                    backgroundColor: c.text,
+                  }}
+                />
+              ) : null}
             </Pressable>
           );
         })}
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
-        <IconButton label="Attach file" onPress={() => void run(() => pickFiles({ type: ownerType, id: ownerId }))}>
+        <IconButton
+          label="Attach file"
+          onPress={() => void run(() => pickFiles({ type: ownerType, id: ownerId }))}
+        >
           <Paperclip size={20} color={busy ? c.faint : c.text} />
         </IconButton>
-        <IconButton label="Scan to PDF" onPress={() => void run(() => scanToPdf({ type: ownerType, id: ownerId }))}>
-          <Camera size={20} color={busy ? c.faint : c.text} />
-        </IconButton>
+        {/* Camera scanning is phone-only. */}
+        {Platform.OS !== 'web' ? (
+          <IconButton
+            label="Scan to PDF"
+            onPress={() => void run(() => scanToPdf({ type: ownerType, id: ownerId }))}
+          >
+            <Camera size={20} color={busy ? c.faint : c.text} />
+          </IconButton>
+        ) : null}
       </View>
     </View>
   );

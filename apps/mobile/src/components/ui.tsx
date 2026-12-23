@@ -17,7 +17,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import {
+  KeyboardAvoidingView,
+  KeyboardAwareScrollView,
+  KeyboardStickyView,
+} from 'react-native-keyboard-controller';
 import { Check, ChevronLeft } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { FONTS, SPACE, useTheme } from '@/lib/theme';
@@ -44,7 +48,15 @@ export function T({
   ...rest
 }: TextProps & { v?: Variant; color?: string; tone?: 'muted' | 'faint' | 'danger' }) {
   const { c } = useTheme();
-  const col = color ?? (tone === 'muted' ? c.muted : tone === 'faint' ? c.faint : tone === 'danger' ? c.danger : c.text);
+  const col =
+    color ??
+    (tone === 'muted'
+      ? c.muted
+      : tone === 'faint'
+        ? c.faint
+        : tone === 'danger'
+          ? c.danger
+          : c.text);
   return <Text {...rest} style={[VARIANTS[v], { color: col }, style]} />;
 }
 
@@ -59,6 +71,7 @@ export function Screen({
   right,
   padTop = true,
   footer,
+  padX: padXProp,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
@@ -70,6 +83,8 @@ export function Screen({
   right?: React.ReactNode;
   padTop?: boolean;
   footer?: React.ReactNode;
+  /** Side padding override (big-screen panes). */
+  padX?: number;
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -88,7 +103,10 @@ export function Screen({
     back || right ? (
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         {back ? (
-          <IconButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+          <IconButton
+            label="Back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          >
             <ChevronLeft size={22} color={c.text} strokeWidth={2} />
           </IconButton>
         ) : (
@@ -100,10 +118,23 @@ export function Screen({
   const top = header ? 12 : padTop ? insets.top + SPACE.screenTop - 16 : insets.top + 12;
   // Big screens: more side padding and a readable max width; no floating tab bar to clear.
   const wide = useWide();
-  const padX = wide ? 56 : SPACE.screenX;
+  const padX = padXProp ?? (wide ? 56 : SPACE.screenX);
   const widthCap = wide ? { width: '100%' as const, maxWidth: WIDE_CONTENT_MAX + padX * 2 } : null;
   const content = (
-    <View style={[scroll ? { paddingHorizontal: padX, paddingTop: top, paddingBottom: wide ? 64 : Math.max(120, insets.bottom + 112) } : { flex: 1, paddingHorizontal: padX, paddingTop: top, paddingBottom: 24 }, widthCap]}>{children}</View>
+    <View
+      style={[
+        scroll
+          ? {
+              paddingHorizontal: padX,
+              paddingTop: top,
+              paddingBottom: wide ? 64 : Math.max(120, insets.bottom + 112),
+            }
+          : { flex: 1, paddingHorizontal: padX, paddingTop: top, paddingBottom: 24 },
+        widthCap,
+      ]}
+    >
+      {children}
+    </View>
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -112,7 +143,17 @@ export function Screen({
         <KeyboardAwareScrollView
           bottomOffset={footer ? 120 : 32}
           keyboardShouldPersistTaps="handled"
-          refreshControl={pull ? <RefreshControl refreshing={pulling || refreshing} onRefresh={pull} tintColor={c.muted} colors={[c.text]} progressBackgroundColor={c.surface} /> : undefined}
+          refreshControl={
+            pull ? (
+              <RefreshControl
+                refreshing={pulling || refreshing}
+                onRefresh={pull}
+                tintColor={c.muted}
+                colors={[c.text]}
+                progressBackgroundColor={c.surface}
+              />
+            ) : undefined
+          }
         >
           {content}
         </KeyboardAwareScrollView>
@@ -122,7 +163,15 @@ export function Screen({
       {footer ? (
         // Rides on top of the keyboard so Continue / Save stay reachable while typing.
         <KeyboardStickyView offset={{ opened: insets.bottom }}>
-          <View style={[styles.footer, { paddingBottom: insets.bottom + 16, backgroundColor: c.bg }, wide && { paddingHorizontal: padX, maxWidth: WIDE_CONTENT_MAX + padX * 2 }]}>{footer}</View>
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: insets.bottom + 16, backgroundColor: c.bg },
+              wide && { paddingHorizontal: padX, maxWidth: WIDE_CONTENT_MAX + padX * 2 },
+            ]}
+          >
+            {footer}
+          </View>
         </KeyboardStickyView>
       ) : null}
     </View>
@@ -133,18 +182,42 @@ export function Gap({ h = SPACE.gap }: { h?: number }) {
   return <View style={{ height: h }} />;
 }
 
-export function RowView({ children, style, gap = 12 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
+export function RowView({
+  children,
+  style,
+  gap = 12,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  gap?: number;
+}) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>
+  );
 }
 
 // ---------- Small pieces ----------
 
 export function Dot({ color, size = 8 }: { color: string; size?: number }) {
   const { course } = useTheme();
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: course(color) }} />;
+  return (
+    <View
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: course(color) }}
+    />
+  );
 }
 
-export function CourseLabel({ color, name, suffix, faint }: { color: string; name: string; suffix?: string; faint?: boolean }) {
+export function CourseLabel({
+  color,
+  name,
+  suffix,
+  faint,
+}: {
+  color: string;
+  name: string;
+  suffix?: string;
+  faint?: boolean;
+}) {
   return (
     <RowView gap={6}>
       <Dot color={color} />
@@ -179,7 +252,13 @@ export function IconButton({
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [
-        { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' },
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
         filled && { backgroundColor: c.surfaceButton },
         pressed && { opacity: 0.6 },
         style,
@@ -224,12 +303,22 @@ export function PillButton({
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon}
-      {!loading && <Text style={{ color: fg, fontFamily: FONTS.semibold, fontSize: 16 }}>{title}</Text>}
+      {!loading && (
+        <Text style={{ color: fg, fontFamily: FONTS.semibold, fontSize: 16 }}>{title}</Text>
+      )}
     </Pressable>
   );
 }
 
-export function SmallButton({ title, onPress, tone }: { title: string; onPress?: () => void; tone?: 'primary' }) {
+export function SmallButton({
+  title,
+  onPress,
+  tone,
+}: {
+  title: string;
+  onPress?: () => void;
+  tone?: 'primary';
+}) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -245,12 +334,30 @@ export function SmallButton({ title, onPress, tone }: { title: string; onPress?:
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Text style={{ fontFamily: FONTS.semibold, fontSize: 15, color: tone === 'primary' ? c.primaryText : c.text }}>{title}</Text>
+      <Text
+        style={{
+          fontFamily: FONTS.semibold,
+          fontSize: 15,
+          color: tone === 'primary' ? c.primaryText : c.text,
+        }}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
 
-export function Chip({ label, selected, onPress, color }: { label: string; selected?: boolean; onPress?: () => void; color?: string }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  color,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  color?: string;
+}) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -268,12 +375,24 @@ export function Chip({ label, selected, onPress, color }: { label: string; selec
       }}
     >
       {color ? <Dot color={color} /> : null}
-      <Text style={{ fontFamily: FONTS.medium, fontSize: 14, color: selected ? c.primaryText : c.text }}>{label}</Text>
+      <Text
+        style={{ fontFamily: FONTS.medium, fontSize: 14, color: selected ? c.primaryText : c.text }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-export function Checkbox({ checked, onToggle, label }: { checked: boolean; onToggle: () => void; label: string }) {
+export function Checkbox({
+  checked,
+  onToggle,
+  label,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -304,18 +423,49 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
     <View
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: value }}
-      style={{ height: 6, borderRadius: 3, backgroundColor: c.surface, overflow: 'hidden', flex: 1 }}
+      style={{
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: c.surface,
+        overflow: 'hidden',
+        flex: 1,
+      }}
     >
-      <View style={{ width: `${value}%`, height: 6, borderRadius: 3, backgroundColor: color ? course(color) : c.text }} />
+      <View
+        style={{
+          width: `${value}%`,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: color ? course(color) : c.text,
+        }}
+      />
     </View>
   );
 }
 
-export function Card({ children, style, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+export function Card({
+  children,
+  style,
+  onPress,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+}) {
   const { c } = useTheme();
-  const body = <View style={[{ backgroundColor: c.surface, borderRadius: SPACE.radiusCard, padding: 20 }, style]}>{children}</View>;
+  const body = (
+    <View
+      style={[{ backgroundColor: c.surface, borderRadius: SPACE.radiusCard, padding: 20 }, style]}
+    >
+      {children}
+    </View>
+  );
   return onPress ? (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
       {body}
     </Pressable>
   ) : (
@@ -331,21 +481,35 @@ export function FieldRow({
   valueColor,
   right,
   ...rest
-}: { label: string; value?: string; onPress?: () => void; valueColor?: string; right?: React.ReactNode } & Omit<PressableProps, 'children'>) {
+}: {
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  valueColor?: string;
+  right?: React.ReactNode;
+} & Omit<PressableProps, 'children'>) {
   const { c } = useTheme();
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${label}${value ? `, ${value}` : ''}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.fieldRow, { borderBottomColor: c.border, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [
+        styles.fieldRow,
+        { borderBottomColor: c.border, opacity: pressed ? 0.6 : 1 },
+      ]}
       {...rest}
     >
       <T v="body" tone="muted">
         {label}
       </T>
       {right ?? (
-        <T v="body" color={valueColor} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', marginLeft: 16, fontFamily: FONTS.medium }}>
+        <T
+          v="body"
+          color={valueColor}
+          numberOfLines={1}
+          style={{ flexShrink: 1, textAlign: 'right', marginLeft: 16, fontFamily: FONTS.medium }}
+        >
           {value ?? '—'}
         </T>
       )}
@@ -377,10 +541,26 @@ export function Input(props: TextInputProps & { big?: boolean }) {
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 22, padding: 4, alignSelf: 'flex-start' }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        backgroundColor: c.surface,
+        borderRadius: 22,
+        padding: 4,
+        alignSelf: 'flex-start',
+      }}
+    >
       {options.map((o) => {
         const sel = o.value === value;
         return (
@@ -389,9 +569,19 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
             accessibilityRole="tab"
             accessibilityState={{ selected: sel }}
             onPress={() => onChange(o.value)}
-            style={{ minHeight: 40, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center', backgroundColor: sel ? c.bg : 'transparent' }}
+            style={{
+              minHeight: 40,
+              paddingHorizontal: 18,
+              borderRadius: 18,
+              justifyContent: 'center',
+              backgroundColor: sel ? c.bg : 'transparent',
+            }}
           >
-            <Text style={{ fontFamily: FONTS.semibold, fontSize: 14, color: sel ? c.text : c.muted }}>{o.label}</Text>
+            <Text
+              style={{ fontFamily: FONTS.semibold, fontSize: 14, color: sel ? c.text : c.muted }}
+            >
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -399,7 +589,15 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   );
 }
 
-export function Empty({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
+export function Empty({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+}) {
   return (
     <View style={{ paddingVertical: 48, alignItems: 'flex-start', gap: 8 }}>
       <T v="heading">{title}</T>
@@ -411,22 +609,62 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
 
 // ---------- Bottom sheet (Modal) ----------
 
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }) {
+export function Sheet({
+  visible,
+  onClose,
+  title,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: c.overlay }} onPress={onClose} />
-      <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: SPACE.screenX, paddingTop: 12, paddingBottom: insets.bottom + 24, maxHeight: '85%' }}>
-        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 16 }} />
-        {title ? (
-          <T v="heading" style={{ marginBottom: 12 }}>
-            {title}
-          </T>
-        ) : null}
-        <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      </View>
+        <Pressable
+          accessibilityLabel="Close"
+          style={{ flex: 1, backgroundColor: c.overlay }}
+          onPress={onClose}
+        />
+        <View
+          style={{
+            backgroundColor: c.bg,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            paddingHorizontal: SPACE.screenX,
+            paddingTop: 12,
+            paddingBottom: insets.bottom + 24,
+            maxHeight: '85%',
+          }}
+        >
+          <View
+            style={{
+              alignSelf: 'center',
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: c.border,
+              marginBottom: 16,
+            }}
+          />
+          {title ? (
+            <T v="heading" style={{ marginBottom: 12 }}>
+              {title}
+            </T>
+          ) : null}
+          <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -450,14 +688,26 @@ export function OptionList<T extends string>({
           accessibilityRole="button"
           accessibilityState={{ selected: o.value === value }}
           onPress={() => onSelect(o.value)}
-          style={({ pressed }) => [{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [
+            {
+              minHeight: 52,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
         >
           {o.color ? <Dot color={o.color} size={10} /> : null}
           <View style={{ flex: 1 }}>
             <T v="item" style={{ fontSize: 16 }}>
               {o.label}
             </T>
-            {o.hint ? <T v="small" tone="muted">{o.hint}</T> : null}
+            {o.hint ? (
+              <T v="small" tone="muted">
+                {o.hint}
+              </T>
+            ) : null}
           </View>
           {o.value === value ? <Check size={20} color={c.text} /> : null}
         </Pressable>
@@ -467,8 +717,34 @@ export function OptionList<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACE.screenX, paddingTop: 12 },
-  pill: { minHeight: 56, borderRadius: SPACE.radiusPill, paddingHorizontal: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  fieldRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: SPACE.screenX,
+    paddingTop: 12,
+  },
+  pill: {
+    minHeight: 56,
+    borderRadius: SPACE.radiusPill,
+    paddingHorizontal: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  fieldRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
 });

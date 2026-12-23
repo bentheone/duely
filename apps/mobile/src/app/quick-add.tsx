@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import React from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { QuickAdd, type StagedFile } from '@/features/QuickAdd';
@@ -9,7 +10,10 @@ import { useSettings, useTz } from '@/lib/store';
 
 /** Full-screen modal from +, widget (duely://quick-add) and class-end notifications. Saves offline. */
 export default function QuickAddScreen() {
-  const { courseId, classSessionId } = useLocalSearchParams<{ courseId?: string; classSessionId?: string }>();
+  const { courseId, classSessionId } = useLocalSearchParams<{
+    courseId?: string;
+    classSessionId?: string;
+  }>();
   const { active } = useCourses();
   const tz = useTz();
   const settings = useSettings();
@@ -18,7 +22,13 @@ export default function QuickAddScreen() {
     if (!v.courseId) return;
     let owner: { type: 'assignment' | 'exam'; id: string };
     if (v.mode === 'exam') {
-      const e = createExam({ courseId: v.courseId, type: v.examType, startsAt: v.dueAt!, room: v.room?.trim() || null, notes: v.title && v.title !== 'Exam' ? v.title : '' });
+      const e = createExam({
+        courseId: v.courseId,
+        type: v.examType,
+        startsAt: v.dueAt!,
+        room: v.room?.trim() || null,
+        notes: v.title && v.title !== 'Exam' ? v.title : '',
+      });
       owner = { type: 'exam', id: e.id };
     } else {
       const a = createAssignment({
@@ -28,7 +38,8 @@ export default function QuickAddScreen() {
         kind: v.kind,
         submission: v.submission,
         reminderOffsets: v.reminderOffsets,
-        group: v.kind === 'group' ? { members: [], meetings: [], myPart: null, chatLink: null } : null,
+        group:
+          v.kind === 'group' ? { members: [], meetings: [], myPart: null, chatLink: null } : null,
       });
       owner = { type: 'assignment', id: a.id };
     }
@@ -46,7 +57,7 @@ export default function QuickAddScreen() {
       prefillCourseId={courseId || undefined}
       onSave={onSave}
       pickFiles={pickFilesToStage}
-      scan={scanToPdfFile}
+      scan={Platform.OS === 'web' ? undefined : scanToPdfFile}
     />
   );
 }
