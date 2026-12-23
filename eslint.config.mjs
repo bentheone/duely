@@ -20,7 +20,7 @@ export default tseslint.config(
   {
     // Duely for Mac (Electron main process, Node).
     files: ['desktop/**/*.js'],
-    languageOptions: { globals: { URL: 'readonly', console: 'readonly' } },
+    languageOptions: { globals: { URL: 'readonly', URLSearchParams: 'readonly', console: 'readonly' } },
   },
   {
     rules: {

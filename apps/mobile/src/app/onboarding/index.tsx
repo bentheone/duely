@@ -26,6 +26,17 @@ export default function Welcome() {
     if (signin === 'denied') setAsk({ open: true });
     else if (signin === 'error') setError(message ?? 'Sign-in failed. Try again.');
   }, [signin, message]);
+  // Mac app: Google sign-in opens in the user's browser, and the app comes back when it's done.
+  const [inBrowser, setInBrowser] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    const on = () => {
+      setInBrowser(true);
+      setBusy(false);
+    };
+    window.addEventListener('duely:signin-in-browser', on);
+    return () => window.removeEventListener('duely:signin-in-browser', on);
+  }, []);
   const { scheme } = useTheme();
   const { width } = useWindowDimensions();
 
@@ -82,6 +93,14 @@ export default function Welcome() {
         ) : (
           <View style={{ height: 25 }} />
         )}
+        {inBrowser && !error ? (
+          <>
+            <Gap h={24} />
+            <T tone="muted">
+              Finish signing in with Google in your browser. Duely comes back here when you're done.
+            </T>
+          </>
+        ) : null}
         {error ? (
           <>
             <Gap h={24} />
