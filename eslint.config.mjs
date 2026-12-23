@@ -18,6 +18,11 @@ export default tseslint.config(
     },
   },
   {
+    // Duely for Mac (Electron main process, Node).
+    files: ['desktop/**/*.js'],
+    languageOptions: { globals: { URL: 'readonly', console: 'readonly' } },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/no-require-imports': 'off',
