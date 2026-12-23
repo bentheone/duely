@@ -13,7 +13,7 @@ export const GOOGLE_IDENTITY = Symbol('GOOGLE_IDENTITY');
 export interface GoogleIdentity {
   verifyIdToken(idToken: string): Promise<GoogleProfile>;
   /** Exchanges the device's serverAuthCode; refresh token is absent if Google already issued one. */
-  exchangeCode(code: string, redirectUri?: 'postmessage'): Promise<{ refreshToken?: string; scopes: string[]; idToken?: string }>;
+  exchangeCode(code: string, redirectUri?: string): Promise<{ refreshToken?: string; scopes: string[]; idToken?: string }>;
 }
 
 @Injectable()
@@ -29,8 +29,9 @@ export class RealGoogleIdentity implements GoogleIdentity {
     }
   }
 
-  async exchangeCode(code: string, redirectUri?: 'postmessage') {
-    // Android serverAuthCode exchange uses an empty redirect URI; the web popup uses "postmessage".
+  async exchangeCode(code: string, redirectUri?: string) {
+    // Android serverAuthCode exchange uses an empty redirect URI; web/desktop use the page Google
+    // redirected back to (already checked against WEB_ORIGINS by the caller).
     const client = oauthClient();
     try {
       const { tokens } = await client.getToken({ code, redirect_uri: redirectUri ?? '' });

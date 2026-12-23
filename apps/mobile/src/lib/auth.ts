@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import type { AuthTokens, User } from '@duely/shared';
 import { api, getTokens, setTokens } from './api';
@@ -6,6 +5,7 @@ import { DRIVE_SCOPE, GOOGLE_SCOPES, GOOGLE_WEB_CLIENT_ID } from './config';
 import { resetLocalData } from './db/client';
 import { useApp } from './store';
 import { syncNow } from './sync/engine';
+import { redirectUri as webRedirectUri } from './webAuth';
 
 let configured = false;
 function configure(extraScopes: string[] = []) {
@@ -18,7 +18,7 @@ function configure(extraScopes: string[] = []) {
   configured = true;
 }
 
-interface AuthResponse extends AuthTokens {
+export interface AuthResponse extends AuthTokens {
   user: User;
   google: { connected: boolean; scopes: string[]; calendarsConfigured: boolean };
 }
@@ -27,23 +27,51 @@ interface AuthResponse extends AuthTokens {
 export async function signInWithGoogle(): Promise<AuthResponse | null> {
   if (!configured) configure();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  // Web: this leaves the page for Google; sign-in finishes in /oauth-callback (completeWebSignIn).
   const res = await GoogleSignin.signIn();
-  if (res.type !== 'success') return null;
+  if (res.type !== 'success' || !res.data.idToken) return null;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  // Web: Google's popup returns only a code; the API exchanges it ("postmessage") and reads the ID token.
-  const web = Platform.OS === 'web';
-  if (web ? !res.data.serverAuthCode : !res.data.idToken) return null;
   const auth = await api<AuthResponse>('/auth/google', {
     auth: false,
-    body: web
-      ? { serverAuthCode: res.data.serverAuthCode!, redirectUri: 'postmessage', timezone }
-      : { idToken: res.data.idToken!, serverAuthCode: res.data.serverAuthCode ?? undefined, timezone },
+    body: {
+      idToken: res.data.idToken,
+      serverAuthCode: res.data.serverAuthCode ?? undefined,
+      timezone,
+    },
   });
-  await setTokens({ accessToken: auth.accessToken, refreshToken: auth.refreshToken, accessExpiresAt: auth.accessExpiresAt });
+  return storeAuth(auth);
+}
+
+async function storeAuth(auth: AuthResponse): Promise<AuthResponse> {
+  await setTokens({
+    accessToken: auth.accessToken,
+    refreshToken: auth.refreshToken,
+    accessExpiresAt: auth.accessExpiresAt,
+  });
   const st = useApp.getState();
   st.setUser(auth.user, { connected: auth.google.connected, scopes: auth.google.scopes });
   st.set({ signedIn: true });
   return auth;
+}
+
+/** Web/desktop: Google sent the browser back with a code; the API exchanges it with the same redirect URI. */
+export async function completeWebSignIn(code: string): Promise<AuthResponse> {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const auth = await api<AuthResponse>('/auth/google', {
+    auth: false,
+    body: { serverAuthCode: code, redirectUri: webRedirectUri(), timezone },
+  });
+  return storeAuth(auth);
+}
+
+/** Web/desktop: finishes the extra Google Drive consent (incremental scope). */
+export async function completeWebScopeGrant(code: string): Promise<string[]> {
+  const out = await api<{ scopes: string[] }>('/integrations/google/code', {
+    body: { serverAuthCode: code, redirectUri: webRedirectUri() },
+  });
+  const st = useApp.getState();
+  if (st.user) st.setUser(st.user, { connected: true, scopes: out.scopes });
+  return out.scopes;
 }
 
 /** Incremental consent for Drive storage (only when the user picks Drive). */
@@ -64,7 +92,7 @@ export async function grantDriveScope(): Promise<boolean> {
   }
   if (!code) return false;
   const out = await api<{ scopes: string[] }>('/integrations/google/code', {
-    body: Platform.OS === 'web' ? { serverAuthCode: code, redirectUri: 'postmessage' } : { serverAuthCode: code },
+    body: { serverAuthCode: code },
   });
   const st = useApp.getState();
   if (st.user) st.setUser(st.user, { connected: true, scopes: out.scopes });
@@ -83,7 +111,10 @@ export async function signOut(): Promise<void> {
   } catch {
     // ignore
   }
-  if (t) await api('/auth/logout', { auth: false, body: { refreshToken: t.refreshToken } }).catch(() => undefined);
+  if (t)
+    await api('/auth/logout', { auth: false, body: { refreshToken: t.refreshToken } }).catch(
+      () => undefined,
+    );
   try {
     if (!configured) configure();
     await GoogleSignin.signOut();
@@ -92,5 +123,11 @@ export async function signOut(): Promise<void> {
   }
   await setTokens(null);
   resetLocalData();
-  useApp.setState({ signedIn: false, onboarded: false, user: null, googleConnected: false, scopes: [] });
+  useApp.setState({
+    signedIn: false,
+    onboarded: false,
+    user: null,
+    googleConnected: false,
+    scopes: [],
+  });
 }

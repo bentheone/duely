@@ -340,12 +340,12 @@ export const AuthGoogleSchema = z
   .object({
     idToken: z.string().min(10).optional(),
     serverAuthCode: z.string().min(4).optional(),
-    /** "postmessage" for codes from the web app's Google popup (no ID token there). */
-    redirectUri: z.literal('postmessage').optional(),
+    /** Web/desktop: the page Google redirected back to (no ID token there; the API checks it). */
+    redirectUri: z.string().url().max(300).optional(),
     timezone: z.string().optional(),
   })
-  .refine((b) => !!b.idToken || (!!b.serverAuthCode && b.redirectUri === 'postmessage'), {
-    message: 'idToken, or serverAuthCode with redirectUri "postmessage", is required',
+  .refine((b) => !!b.idToken || (!!b.serverAuthCode && !!b.redirectUri), {
+    message: 'idToken, or serverAuthCode with redirectUri, is required',
   });
 export const RefreshSchema = z.object({ refreshToken: z.string().min(10) });
 

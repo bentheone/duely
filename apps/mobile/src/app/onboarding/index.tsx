@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Gap, PillButton, Screen, T } from '@/components/ui';
 import { signInWithGoogle } from '@/lib/auth';
-import { syncNow } from '@/lib/sync/engine';
-import { snapshot } from '@/lib/db/queries';
-import { useApp } from '@/lib/store';
+import { routeAfterSignIn } from '@/features/afterSignIn';
 import { AnimatedLogo } from '@/components/AnimatedLogo';
 import { useTheme } from '@/lib/theme';
 import { RequestAccessSheet } from '@/features/RequestAccess';
@@ -20,6 +18,14 @@ export default function Welcome() {
   // Shown after any failed/cancelled attempt: non-testers often just see Google's "Access blocked" page.
   const [tried, setTried] = useState(false);
   const [ask, setAsk] = useState<{ open: boolean; reason?: string | null }>({ open: false });
+  // Web/desktop: /oauth-callback comes back here when Google sign-in didn't finish.
+  const { signin, message } = useLocalSearchParams<{ signin?: string; message?: string }>();
+  useEffect(() => {
+    if (!signin) return;
+    setTried(true);
+    if (signin === 'denied') setAsk({ open: true });
+    else if (signin === 'error') setError(message ?? 'Sign-in failed. Try again.');
+  }, [signin, message]);
   const { scheme } = useTheme();
   const { width } = useWindowDimensions();
 
@@ -32,14 +38,7 @@ export default function Welcome() {
         setTried(true);
         return;
       }
-      await syncNow();
-      const returning = auth.google.calendarsConfigured && snapshot().courses.length > 0;
-      if (returning) {
-        useApp.getState().setOnboarded(true);
-        router.replace('/today');
-      } else {
-        router.replace('/onboarding/calendars');
-      }
+      await routeAfterSignIn(auth);
     } catch (e) {
       setTried(true);
       const v = classifySignInError(e);
@@ -68,7 +67,11 @@ export default function Welcome() {
       }
     >
       <View style={{ flex: 1, justifyContent: 'center', paddingBottom: 80 }}>
-        <AnimatedLogo width={Math.min(width - 56, 240)} dark={scheme === 'dark'} onDone={() => setIntro(true)} />
+        <AnimatedLogo
+          width={Math.min(width - 56, 240)}
+          dark={scheme === 'dark'}
+          onDone={() => setIntro(true)}
+        />
         <Gap h={20} />
         {intro ? (
           <Animated.View entering={FadeIn.duration(500)}>
@@ -87,14 +90,22 @@ export default function Welcome() {
         ) : null}
       </View>
       {intro && (tried || error) ? (
-        <Pressable accessibilityRole="button" onPress={() => setAsk({ open: true })} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setAsk({ open: true })}
+          hitSlop={8}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'center' }}
+        >
           <T v="small" tone="muted">
             Can’t sign in? <T v="small">Request access</T>
           </T>
         </Pressable>
       ) : null}
-      <RequestAccessSheet visible={ask.open} reason={ask.reason} onClose={() => setAsk({ open: false })} />
+      <RequestAccessSheet
+        visible={ask.open}
+        reason={ask.reason}
+        onClose={() => setAsk({ open: false })}
+      />
     </Screen>
   );
 }
-

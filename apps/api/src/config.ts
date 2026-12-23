@@ -48,3 +48,11 @@ function smtpConfig(): AppConfig['smtp'] {
   const port = Number(process.env.SMTP_PORT ?? 465);
   return { host, port, secure: port === 465, user, pass, from: process.env.MAIL_FROM || `Duely <${user}>` };
 }
+
+/** Origins of the web and desktop apps (WEB_ORIGINS, comma-separated): CORS and sign-in redirects. */
+export function webOrigins(): string[] {
+  return (process.env.WEB_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+}

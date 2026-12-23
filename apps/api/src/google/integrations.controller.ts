@@ -6,9 +6,10 @@ import { encrypt } from '../common/crypto';
 import { IntegrationAccountModel } from '../db/models';
 import { GOOGLE_IDENTITY, type GoogleIdentity } from '../auth/google-identity';
 import { GoogleSyncService, DUELY_CALENDAR_NAME } from './google-sync.service';
+import { allowedRedirectUri } from '../auth/web-redirect';
 
 const SyncBody = z.object({ force: z.boolean().optional() }).default({});
-const CodeBody = z.object({ serverAuthCode: z.string().min(4), redirectUri: z.literal('postmessage').optional() });
+const CodeBody = z.object({ serverAuthCode: z.string().min(4), redirectUri: z.string().url().max(300).optional() });
 
 @Controller('integrations/google')
 export class IntegrationsController {
@@ -79,7 +80,7 @@ export class IntegrationsController {
   @HttpCode(200)
   async code(@CurrentUser() u: AuthedUser, @Body(new ZodPipe(CodeBody)) b: z.infer<typeof CodeBody>) {
     const acc = await IntegrationAccountModel.findOne({ userId: u.userId }).lean();
-    const ex = await this.identity.exchangeCode(b.serverAuthCode, b.redirectUri);
+    const ex = await this.identity.exchangeCode(b.serverAuthCode, b.redirectUri ? allowedRedirectUri(b.redirectUri) : undefined);
     const set: Record<string, unknown> = { scopes: [...new Set([...(acc?.scopes ?? []), ...ex.scopes])] };
     if (ex.refreshToken) set.refreshTokenEnc = encrypt(ex.refreshToken);
     await IntegrationAccountModel.updateOne({ userId: u.userId }, { $set: set });

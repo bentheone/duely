@@ -4,13 +4,11 @@ import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { webOrigins } from './config';
 
 export function configureApp(app: INestApplication): INestApplication {
   // The web and desktop apps call the API from the browser; only their origins are allowed.
-  const origins = (process.env.WEB_ORIGINS ?? '')
-    .split(',')
-    .map((o) => o.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+  const origins = webOrigins();
   app.enableCors(
     origins.length
       ? { origin: origins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }

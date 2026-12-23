@@ -76,16 +76,19 @@ describe('auth', () => {
     expect(me.body.google.connected).toBe(true);
   });
 
-  test('web sign-in: popup code with redirect "postmessage" and no ID token', async () => {
+  test('web sign-in: code from an allowed /oauth-callback, no ID token', async () => {
+    process.env.WEB_ORIGINS = 'https://app.duely.test,http://localhost:51735';
     const r = await ctx
       .http()
       .post('/auth/google')
-      .send({ serverAuthCode: 'webuser', redirectUri: 'postmessage', timezone: 'Africa/Kigali' })
+      .send({ serverAuthCode: 'webuser', redirectUri: 'http://localhost:51735/oauth-callback', timezone: 'Africa/Kigali' })
       .expect(200);
     expect(r.body.user.email).toBe('webuser@example.com');
     expect(r.body.google.connected).toBe(true);
-    // A code without "postmessage" and without an ID token is refused.
+    // No redirect URI, or one outside WEB_ORIGINS, is refused.
     await ctx.http().post('/auth/google').send({ serverAuthCode: 'webuser' }).expect(400);
+    await ctx.http().post('/auth/google').send({ serverAuthCode: 'webuser', redirectUri: 'https://evil.test/oauth-callback' }).expect(400);
+    delete process.env.WEB_ORIGINS;
   });
 
   test('refresh rotation + reuse detection revokes the family', async () => {

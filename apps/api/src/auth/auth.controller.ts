@@ -7,6 +7,7 @@ import { ApiTokenModel, IntegrationAccountModel, UserModel } from '../db/models'
 import { TokensService } from './tokens.service';
 import { GOOGLE_IDENTITY, type GoogleIdentity } from './google-identity';
 import { toPublicUser } from '../me/me.controller';
+import { allowedRedirectUri } from './web-redirect';
 
 type GoogleBody = z.infer<typeof AuthGoogleSchema>;
 
@@ -22,9 +23,9 @@ export class AuthController {
   @Post('google')
   @HttpCode(200)
   async google_(@Body(new ZodPipe(AuthGoogleSchema)) body: GoogleBody) {
-    // Web: the popup gives only a code; exchange it first and verify the ID token Google returns.
+    // Web/desktop: Google's redirect gives only a code; exchange it first and verify the ID token it returns.
     const webExchange =
-      !body.idToken && body.serverAuthCode ? await this.google.exchangeCode(body.serverAuthCode, body.redirectUri) : null;
+      !body.idToken && body.serverAuthCode ? await this.google.exchangeCode(body.serverAuthCode, allowedRedirectUri(body.redirectUri)) : null;
     const idToken = body.idToken ?? webExchange?.idToken;
     if (!idToken) throw new UnauthorizedException('Google did not return an ID token');
     const profile = await this.google.verifyIdToken(idToken);
