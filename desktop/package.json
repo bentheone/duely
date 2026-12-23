@@ -1,0 +1,31 @@
+{
+  "name": "duely-desktop",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Duely for Mac: the Duely web app in a desktop window, with a menu-bar icon and launch at login.",
+  "author": "Mpano Benjamin",
+  "main": "main.js",
+  "scripts": {
+    "web": "cd ../apps/mobile && npx expo export --platform web --output-dir ../../desktop/web",
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.duely.desktop",
+    "productName": "Duely",
+    "directories": { "output": "dist", "buildResources": "assets" },
+    "files": ["main.js", "server.js", "web/**/*", "assets/**/*"],
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "assets/icon.png",
+      "target": [{ "target": "dmg", "arch": ["x64"] }],
+      "identity": null,
+      "minimumSystemVersion": "11.0"
+    },
+    "dmg": { "artifactName": "Duely-mac-intel.dmg", "title": "Duely" }
+  }
+}

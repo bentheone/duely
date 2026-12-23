@@ -1,0 +1,82 @@
+name: Mac desktop app
+
+# Builds Duely for Mac (Intel, x64) from the web app and publishes the .dmg to the
+# `desktop-latest` release, so the landing page link never changes:
+# https://github.com/<owner>/<repo>/releases/download/desktop-latest/Duely-mac-intel.dmg
+#
+# Needs two repository variables (Settings → Secrets and variables → Actions → Variables):
+#   API_URL               the Duely API, e.g. https://duely-api-taupe.vercel.app
+#   GOOGLE_WEB_CLIENT_ID  the Google "Web application" OAuth client ID (public, not a secret)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - 'desktop/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/mac-desktop.yml'
+
+concurrency:
+  group: mac-desktop
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Check variables
+        env:
+          API_URL: ${{ vars.API_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
+            echo "::error::Set the API_URL and GOOGLE_WEB_CLIENT_ID repository variables."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+
+      - name: Export the web app
+        working-directory: apps/mobile
+        env:
+          API_URL: ${{ vars.API_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: npx expo export --platform web --output-dir ../../desktop/web
+
+      - name: Build the Intel .dmg
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm run dist:mac
+          ls -la dist
+
+      - name: Publish to the desktop-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: Duely for Mac (Intel)
+          body: |
+            Duely for Mac, Intel (x64). Built from commit ${{ github.sha }}.
+            The app isn't signed by Apple yet: the first time, right-click Duely in Applications → Open → Open.
+          files: desktop/dist/Duely-mac-intel.dmg
+          prerelease: true
+          make_latest: 'false'
