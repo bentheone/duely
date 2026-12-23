@@ -11,7 +11,7 @@ name: Mac desktop app
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, web-app]
     paths:
       - 'apps/mobile/**'
       - 'packages/shared/**'
