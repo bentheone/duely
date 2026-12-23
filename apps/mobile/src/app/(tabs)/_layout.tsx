@@ -10,7 +10,6 @@ import { useCommunities } from '@/lib/communityQueries';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
 import { useWide } from '@/lib/layout';
-import { SideBar } from '@/features/desktop/SideBar';
 
 const ICONS: Record<string, { Icon: typeof House; label: string }> = {
   today: { Icon: House, label: 'Today' },
@@ -54,7 +53,14 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (cancelled) return;
       if (reduce) x.setValue(to);
-      else Animated.spring(x, { toValue: to, damping: 18, stiffness: 220, mass: 0.8, useNativeDriver: true }).start();
+      else
+        Animated.spring(x, {
+          toValue: to,
+          damping: 18,
+          stiffness: 220,
+          mass: 0.8,
+          useNativeDriver: true,
+        }).start();
     });
     return () => {
       cancelled = true;
@@ -63,12 +69,16 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
   const pillStyle = { transform: [{ translateX: x }] };
 
-
   const dark = scheme === 'dark';
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: TAB_BAR.side, right: TAB_BAR.side, bottom: insets.bottom + TAB_BAR.gap }}
+      style={{
+        position: 'absolute',
+        left: TAB_BAR.side,
+        right: TAB_BAR.side,
+        bottom: insets.bottom + TAB_BAR.gap,
+      }}
     >
       <View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -107,7 +117,14 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               pillStyle,
             ]}
           >
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: dark ? '#F97316' : '#EA580C' }} />
+            <View
+              style={{
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: dark ? '#F97316' : '#EA580C',
+              }}
+            />
           </Animated.View>
         ) : null}
         {SLOT_ORDER.map((name) => {
@@ -144,11 +161,24 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={label}
               accessibilityState={{ selected: focused }}
               onPress={() => route && !focused && navigateToTab(route.key)}
-              style={{ flex: 1, height: TAB_BAR.height, alignItems: 'center', justifyContent: 'center', paddingBottom: 3 }}
+              style={{
+                flex: 1,
+                height: TAB_BAR.height,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingBottom: 3,
+              }}
             >
-              <Icon size={22} color={focused ? c.text : c.faintIcon} strokeWidth={focused ? 2.3 : 2} />
+              <Icon
+                size={22}
+                color={focused ? c.text : c.faintIcon}
+                strokeWidth={focused ? 2.3 : 2}
+              />
               {name === 'communities' && unread > 0 ? (
-                <View pointerEvents="none" style={{ position: 'absolute', top: 12, left: '50%', marginLeft: 6 }}>
+                <View
+                  pointerEvents="none"
+                  style={{ position: 'absolute', top: 12, left: '50%', marginLeft: 6 }}
+                >
                   <CountBadge n={unread} small />
                 </View>
               ) : null}
@@ -170,8 +200,9 @@ export default function TabsLayout() {
   if (!signedIn) return <Redirect href="/onboarding" />;
   return (
     <Tabs
-      screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom' }}
-      tabBar={(p) => (wide ? <SideBar {...p} /> : <TabBar {...p} />)}
+      screenOptions={{ headerShown: false }}
+      // Big screens: the sidebar in the root layout replaces the floating tab bar.
+      tabBar={(p) => (wide ? null : <TabBar {...p} />)}
     >
       <Tabs.Screen name="today" />
       <Tabs.Screen name="assignments" />

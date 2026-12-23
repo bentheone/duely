@@ -122,7 +122,7 @@ export function Screen({
       {footer ? (
         // Rides on top of the keyboard so Continue / Save stay reachable while typing.
         <KeyboardStickyView offset={{ opened: insets.bottom }}>
-          <View style={[styles.footer, { paddingBottom: insets.bottom + 16, backgroundColor: c.bg }]}>{footer}</View>
+          <View style={[styles.footer, { paddingBottom: insets.bottom + 16, backgroundColor: c.bg }, wide && { paddingHorizontal: padX, maxWidth: WIDE_CONTENT_MAX + padX * 2 }]}>{footer}</View>
         </KeyboardStickyView>
       ) : null}
     </View>

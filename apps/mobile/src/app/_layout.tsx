@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Platform, StatusBar as RNStatusBar } from 'react-native';
+import { AppState, Platform, StatusBar as RNStatusBar, View } from 'react-native';
 import { Stack, router, usePathname, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Crypto from 'expo-crypto';
@@ -18,6 +18,8 @@ import { setUuidRandomSource } from '@duely/shared';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { prepareDb } from '@/lib/db/client';
 import { seedDemo } from '@/lib/demo';
+import { useWide } from '@/lib/layout';
+import { SideBar } from '@/features/desktop/SideBar';
 import { getTokens, setSignedOutHandler } from '@/lib/api';
 import { useApp } from '@/lib/store';
 import { onSynced, startSyncTriggers } from '@/lib/sync/engine';
@@ -104,26 +106,33 @@ function Inner() {
     return () => sub.remove();
   }, [barStyle]);
 
+  // Big screens: a sidebar stays beside every signed-in screen.
+  const wide = useWide();
+  const shell = wide && signedIn && onboarded && !pathname.startsWith('/onboarding');
+
   return (
-    <>
-      <StatusBar style={barStyle} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: c.bg },
-          animation: 'fade_from_bottom',
-          ...(Platform.OS === 'android' ? { statusBarStyle: barStyle } : {}),
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="quick-add"
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
-      </Stack>
-      <CrashNotice />
-      {signedIn ? <UpdatePrompt /> : null}
-    </>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.bg }}>
+      {shell ? <SideBar /> : null}
+      <View style={{ flex: 1 }}>
+        <StatusBar style={barStyle} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: c.bg },
+            animation: 'fade_from_bottom',
+            ...(Platform.OS === 'android' ? { statusBarStyle: barStyle } : {}),
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="quick-add"
+            options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+          />
+        </Stack>
+        <CrashNotice />
+        {signedIn ? <UpdatePrompt /> : null}
+      </View>
+    </View>
   );
 }
 

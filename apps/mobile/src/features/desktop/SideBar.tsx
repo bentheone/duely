@@ -1,8 +1,17 @@
 import React, { useEffect } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import type { BottomTabBarProps } from 'expo-router/tabs';
-import { BookOpen, CalendarDays, GraduationCap, House, NotebookPen, Plus, Settings, Users, type LucideIcon } from 'lucide-react-native';
+import {
+  BookOpen,
+  CalendarDays,
+  GraduationCap,
+  House,
+  NotebookPen,
+  Plus,
+  Settings,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { CountBadge } from '@/components/CountBadge';
 import { AnimatedLogo } from '@/components/AnimatedLogo';
 import { RowView, T } from '@/components/ui';
@@ -12,20 +21,44 @@ import { useApp } from '@/lib/store';
 
 export const SIDEBAR_WIDTH = 248;
 
-const TABS: { name: string; label: string; Icon: LucideIcon; key: string }[] = [
-  { name: 'today', label: 'Today', Icon: House, key: '1' },
-  { name: 'assignments', label: 'Assignments', Icon: BookOpen, key: '2' },
-  { name: 'lectures', label: 'Lectures', Icon: NotebookPen, key: '3' },
-  { name: 'communities', label: 'Communities', Icon: Users, key: '4' },
+const TABS: {
+  href: '/today' | '/assignments' | '/lectures' | '/communities';
+  label: string;
+  Icon: LucideIcon;
+  key: string;
+}[] = [
+  { href: '/today', label: 'Today', Icon: House, key: '1' },
+  { href: '/assignments', label: 'Assignments', Icon: BookOpen, key: '2' },
+  { href: '/lectures', label: 'Lectures', Icon: NotebookPen, key: '3' },
+  { href: '/communities', label: 'Communities', Icon: Users, key: '4' },
 ];
 
-const LINKS: { href: '/calendar' | '/courses' | '/settings'; label: string; Icon: LucideIcon; key: string }[] = [
+const LINKS: {
+  href: '/calendar' | '/courses' | '/settings';
+  label: string;
+  Icon: LucideIcon;
+  key: string;
+}[] = [
   { href: '/calendar', label: 'Calendar', Icon: CalendarDays, key: 'c' },
   { href: '/courses', label: 'Courses', Icon: GraduationCap, key: 'k' },
   { href: '/settings', label: 'Settings', Icon: Settings, key: ',' },
 ];
 
-function NavRow({ label, Icon, active, onPress, hint, badge }: { label: string; Icon: LucideIcon; active?: boolean; onPress: () => void; hint?: string; badge?: number }) {
+function NavRow({
+  label,
+  Icon,
+  active,
+  onPress,
+  hint,
+  badge,
+}: {
+  label: string;
+  Icon: LucideIcon;
+  active?: boolean;
+  onPress: () => void;
+  hint?: string;
+  badge?: number;
+}) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -67,20 +100,20 @@ function typing(e: KeyboardEvent): boolean {
 /**
  * Big-screen navigation: Duely's tabs as a left sidebar with labels, quick add on top, and the
  * screens the phone reaches from the avatar (Calendar, Courses, Settings) one click away.
- * Keyboard: N quick add, 1–4 tabs, C calendar, K courses, comma settings.
+ * It stays beside every screen, not only the tabs. Keyboard: N quick add, 1–4 tabs, C calendar,
+ * K courses, comma settings.
  */
-export function SideBar({ state, navigateToTab }: BottomTabBarProps) {
+export function SideBar() {
   const { c, scheme } = useTheme();
   const pathname = usePathname();
   const user = useApp((s) => s.user);
   const communities = useCommunities();
   const unread = (communities.data ?? []).reduce((n, x) => n + (x.unread ?? 0), 0);
-  const active = state.routes[state.index]?.name;
-
-  const goTab = (name: string) => {
-    const r = state.routes.find((x) => x.name === name);
-    if (r) navigateToTab(r.key);
-  };
+  // Detail screens count toward the section they belong to.
+  const section = (href: string) =>
+    pathname === href ||
+    pathname.startsWith(`${href.replace(/s$/, '')}/`) ||
+    pathname.startsWith(`${href}/`);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -92,14 +125,13 @@ export function SideBar({ state, navigateToTab }: BottomTabBarProps) {
         return;
       }
       const tab = TABS.find((t) => t.key === k);
-      if (tab) return goTab(tab.name);
+      if (tab) return router.navigate(tab.href);
       const link = LINKS.find((l) => l.key === k);
       if (link) router.push(link.href);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.routes]);
+  }, []);
 
   return (
     <View
@@ -144,27 +176,50 @@ export function SideBar({ state, navigateToTab }: BottomTabBarProps) {
       <View style={{ gap: 4 }}>
         {TABS.map((t) => (
           <NavRow
-            key={t.name}
+            key={t.href}
             label={t.label}
             Icon={t.Icon}
             hint={t.key}
-            active={active === t.name && !LINKS.some((l) => pathname.startsWith(l.href))}
-            badge={t.name === 'communities' ? unread : undefined}
-            onPress={() => goTab(t.name)}
+            active={section(t.href)}
+            badge={t.href === '/communities' ? unread : undefined}
+            onPress={() => router.navigate(t.href)}
           />
         ))}
       </View>
-      <View style={{ height: 1, backgroundColor: c.border, marginVertical: 20, marginHorizontal: 12 }} />
+      <View
+        style={{ height: 1, backgroundColor: c.border, marginVertical: 20, marginHorizontal: 12 }}
+      />
       <View style={{ gap: 4 }}>
         {LINKS.map((l) => (
-          <NavRow key={l.href} label={l.label} Icon={l.Icon} hint={l.key.toUpperCase()} active={pathname.startsWith(l.href)} onPress={() => router.push(l.href)} />
+          <NavRow
+            key={l.href}
+            label={l.label}
+            Icon={l.Icon}
+            hint={l.key.toUpperCase()}
+            active={section(l.href)}
+            onPress={() => router.navigate(l.href)}
+          />
         ))}
       </View>
       <View style={{ flex: 1 }} />
       {user ? (
         <RowView gap={12} style={{ paddingHorizontal: 12 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.surfaceButton, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            {user.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={{ width: 32, height: 32 }} /> : <T v="small">{user.name.slice(0, 1)}</T>}
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: c.surfaceButton,
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {user.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={{ width: 32, height: 32 }} />
+            ) : (
+              <T v="small">{user.name.slice(0, 1)}</T>
+            )}
           </View>
           <View style={{ flex: 1 }}>
             <T v="small" numberOfLines={1}>
