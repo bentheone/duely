@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duely · Every assignment, class and exam, on time</title>
+    <meta name="description" content="Duely keeps AUCA students on top of assignments, classes and exams: quick add, class alarms, Google Calendar and Tasks sync. For Android, Mac and the web." />
+    <link rel="icon" href="assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet" />
+    <style>
+      /* Duely design tokens (SPEC §11.2). */
+      :root {
+        --bg: #ffffff;
+        --surface: #f6f6f3;
+        --surface-button: #f2f2ef;
+        --text: #111317;
+        --muted: #6b7079;
+        --faint: #9ca0a8;
+        --border: #ecece8;
+        --primary-bg: #111317;
+        --primary-text: #ffffff;
+        --accent: #ea580c;
+        --radius-card: 20px;
+        --radius-button: 14px;
+        --radius-pill: 28px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e0f12;
+          --surface: #17191e;
+          --surface-button: #1c1e24;
+          --text: #f3f4f6;
+          --muted: #9ca1ab;
+          --faint: #6b7079;
+          --border: #22252c;
+          --primary-bg: #f3f4f6;
+          --primary-text: #0e0f12;
+          --accent: #f97316;
+        }
+        .logo-light { display: none; }
+        .logo-dark { display: inline; }
+      }
+      @media (prefers-color-scheme: light) {
+        .logo-dark { display: none; }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); color: var(--text); }
+      body { font: 400 16px/1.55 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+      a { color: inherit; }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+      header { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
+      header img { height: 32px; }
+      header nav a { text-decoration: none; color: var(--muted); font-weight: 500; margin-left: 24px; }
+      header nav a:hover { color: var(--text); }
+      .hero { padding: 72px 0 40px; max-width: 760px; }
+      h1, h2, .num { font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; letter-spacing: -0.02em; }
+      h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.05; margin: 0 0 20px; }
+      .lead { font-size: 19px; color: var(--muted); margin: 0 0 32px; max-width: 600px; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+      .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: var(--radius-pill); font-weight: 600; text-decoration: none; }
+      .btn.primary { background: var(--primary-bg); color: var(--primary-text); }
+      .btn.secondary { background: var(--surface-button); color: var(--text); }
+      .btn small { font-weight: 500; opacity: 0.6; }
+      .btn:hover { opacity: 0.88; }
+      .note { color: var(--faint); font-size: 14px; margin-top: 14px; }
+      .shots { position: relative; margin: 48px 0 96px; }
+      .shots .desk { width: 100%; border-radius: var(--radius-card); border: 1px solid var(--border); display: block; box-shadow: 0 24px 60px rgba(17, 19, 23, 0.12); }
+      .shots .phone { position: absolute; right: 4%; bottom: -48px; width: 22%; min-width: 150px; border-radius: 28px; border: 6px solid var(--text); box-shadow: 0 24px 60px rgba(17, 19, 23, 0.2); }
+      .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; padding: 40px 0 72px; }
+      .feature h2 { font-size: 22px; margin: 0 0 8px; }
+      .feature p { margin: 0; color: var(--muted); }
+      .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+      .download { background: var(--surface); border-radius: var(--radius-card); padding: 48px; margin-bottom: 72px; }
+      .download h2 { font-size: 36px; margin: 0 0 8px; }
+      .download > p { color: var(--muted); margin: 0 0 32px; }
+      .platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+      .platform { background: var(--bg); border-radius: var(--radius-card); padding: 28px; display: flex; flex-direction: column; gap: 10px; }
+      .platform h3 { margin: 0; font-size: 18px; font-weight: 600; }
+      .platform p { margin: 0 0 8px; color: var(--muted); font-size: 15px; flex: 1; }
+      .platform .btn { align-self: flex-start; }
+      details { color: var(--muted); font-size: 14px; }
+      details summary { cursor: pointer; color: var(--text); }
+      footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+      .hidden { display: none !important; }
+      @media (max-width: 640px) {
+        .shots .phone { display: none; }
+        .download { padding: 28px; }
+        header nav a:not(:last-child) { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a href="./" aria-label="Duely home">
+          <img class="logo-light" src="assets/duely-logo.svg" alt="Duely" />
+          <img class="logo-dark" src="assets/duely-logo-white.svg" alt="Duely" />
+        </a>
+        <nav>
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <h1>Every assignment, class and exam, on time.</h1>
+        <p class="lead">
+          Duely keeps your semester in one place. Type a deadline the way you'd say it, get an alarm before every class, and see
+          what's due this week at a glance.
+        </p>
+        <div class="buttons">
+          <a class="btn primary" data-link="mac" href="#download">Download for Mac <small>Intel</small></a>
+          <a class="btn secondary" data-link="android" href="#download">Get it for Android</a>
+          <a class="btn secondary" data-link="web" href="#download">Open in your browser</a>
+        </div>
+        <p class="note">Sign in with your Google account.</p>
+      </section>
+
+      <section class="shots" aria-label="Duely on a computer and a phone">
+        <img class="desk" src="assets/desktop-assignments.jpg" alt="Duely on a computer: assignments listed by course with the selected one open beside them" />
+        <img class="phone" src="assets/phone-today.jpg" alt="Duely on a phone: today's classes and what's due" />
+      </section>
+
+      <section id="features" class="features">
+        <div class="feature">
+          <h2><span class="dot" style="background:#EA580C"></span>Quick add</h2>
+          <p>"PL/SQL lab on cursors fri 5pm group" becomes a group assignment due Friday at 5 PM, even offline.</p>
+        </div>
+        <div class="feature">
+          <h2><span class="dot" style="background:#2563EB"></span>Class alarms</h2>
+          <p>A full-screen alarm 30 minutes before each class on Android, and reminders on your Mac.</p>
+        </div>
+        <div class="feature">
+          <h2><span class="dot" style="background:#0D9488"></span>Google Calendar and Tasks</h2>
+          <p>Your timetable comes from Google Calendar; study sessions and assignments go back to it and to Google Tasks.</p>
+        </div>
+        <div class="feature">
+          <h2><span class="dot" style="background:#7C3AED"></span>Plan and export</h2>
+          <p>Duely finds free time around your classes, and puts the whole semester on one page you can save as a PDF.</p>
+        </div>
+      </section>
+
+      <section id="download" class="download">
+        <h2>Get Duely</h2>
+        <p>Your courses, assignments and exams stay in sync on every device you sign in on.</p>
+        <div class="platforms">
+          <div class="platform">
+            <h3>Mac (Intel)</h3>
+            <p>Duely in its own window, with a menu-bar icon for quick add and reminders as Mac notifications. macOS 11 or later.</p>
+            <a class="btn primary" data-link="mac" href="#">Download .dmg</a>
+            <details>
+              <summary>First time opening it</summary>
+              Duely isn't signed by Apple yet, so macOS asks before opening it. Drag Duely to Applications, then right-click it and choose
+              Open, then Open again. If macOS still blocks it, go to System Settings, Privacy &amp; Security, and choose Open Anyway.
+            </details>
+          </div>
+          <div class="platform">
+            <h3>Android</h3>
+            <p>Everything, including full-screen class alarms and home-screen widgets. Install the APK; later updates install over it and keep your data.</p>
+            <a class="btn primary" data-link="android" href="#">Download APK</a>
+          </div>
+          <div class="platform" data-platform="web">
+            <h3>Web</h3>
+            <p>Use Duely in any modern browser on a computer, with nothing to install.</p>
+            <a class="btn primary" data-link="web" href="#">Open Duely</a>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>© <span id="year">2026</span> Duely</span>
+        <span>Early access: if Google blocks your sign-in, request access from the sign-in screen.</span>
+      </footer>
+    </div>
+
+    <script>
+      // Download links. The Mac and Android links never change; set WEB_APP_URL once the web app has its address.
+      var LINKS = {
+        mac: 'https://github.com/bentheone/duely/releases/download/desktop-latest/Duely-mac-intel.dmg',
+        android: 'https://github.com/bentheone/duely/releases/latest/download/duely.apk',
+        web: '', // WEB_APP_URL, e.g. 'https://app.example.com'
+      };
+      document.querySelectorAll('[data-link]').forEach(function (a) {
+        var href = LINKS[a.getAttribute('data-link')];
+        if (href) a.setAttribute('href', href);
+        else a.classList.add('hidden');
+      });
+      if (!LINKS.web) document.querySelector('[data-platform="web"]').classList.add('hidden');
+      document.getElementById('year').textContent = String(new Date().getFullYear());
+    </script>
+  </body>
+</html>
