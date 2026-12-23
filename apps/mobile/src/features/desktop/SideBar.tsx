@@ -101,7 +101,7 @@ function typing(e: KeyboardEvent): boolean {
  * Big-screen navigation: Duely's tabs as a left sidebar with labels, quick add on top, and the
  * screens the phone reaches from the avatar (Calendar, Courses, Settings) one click away.
  * It stays beside every screen, not only the tabs. Keyboard: N quick add, 1–4 tabs, C calendar,
- * K courses, comma settings.
+ * K courses, E export, comma settings.
  */
 export function SideBar() {
   const { c, scheme } = useTheme();
@@ -135,6 +135,7 @@ export function SideBar() {
 
   return (
     <View
+      nativeID="duely-sidebar"
       style={{
         width: SIDEBAR_WIDTH,
         height: '100%',
