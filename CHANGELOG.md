@@ -5,7 +5,7 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
-## Unreleased
+## 1.4.0
 - Grades: each course's mark is built from parts (AUCA by default: midterm 30, CAT 30, final exam
   40, shown out of 20). Add marks out of any total; Duely shows the mark so far, the course mark,
   and what you still need on the parts left to reach your aim

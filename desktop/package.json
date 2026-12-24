@@ -1,6 +1,6 @@
 {
   "name": "duely-desktop",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Duely for Mac: the Duely web app in a desktop window, with a menu-bar icon and launch at login.",
   "author": "Mpano Benjamin",
