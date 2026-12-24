@@ -9,6 +9,7 @@ import {
   type Course,
   type Exam,
   type Lecture,
+  type Mark,
   type Semester,
   type Session,
   type Subtask,
@@ -199,6 +200,36 @@ export function createExam(p: Partial<Exam> & { courseId: string; startsAt: numb
     ...p,
     semesterId: course?.semesterId ?? ensureSemester().id,
   });
+}
+
+// ---------- grades ----------
+
+/** Adds or edits one mark (a CAT, the midterm, an assignment…). Semester comes from the course. */
+export function saveMark(p: Partial<Mark> & { courseId: string; component: string; score: number; outOf: number }): Mark {
+  const existing = p.id ? getRecord('marks', p.id) : null;
+  const course = getRecord('courses', p.courseId);
+  return save('marks', {
+    title: '',
+    at: Date.now(),
+    examId: null,
+    assignmentId: null,
+    notes: null,
+    ...existing,
+    ...p,
+    semesterId: course?.semesterId ?? existing?.semesterId ?? ensureSemester().id,
+  });
+}
+
+export function deleteMark(id: string) {
+  save('marks', { id, deletedAt: Date.now() });
+}
+
+/** Credits, what the course counts toward, its own mark parts, the official mark and retake link. */
+export function setCourseGrades(
+  id: string,
+  p: Partial<Pick<Course, 'credits' | 'category' | 'gradingComponents' | 'finalMark' | 'retakeOfId'>>,
+) {
+  save('courses', { id, ...p });
 }
 
 // ---------- lectures ----------

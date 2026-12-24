@@ -15,6 +15,24 @@ export const baseFields = {
   rev: z.number().int().nonnegative(),
 };
 
+export const GradeComponentSchema = z.object({
+  key: z.string().trim().min(1).max(40),
+  label: z.string().trim().min(1).max(40),
+  weight: z.number().min(0).max(100),
+});
+export const GradeComponentsSchema = z
+  .array(GradeComponentSchema)
+  .min(1)
+  .max(12)
+  .refine((cs) => new Set(cs.map((x) => x.key)).size === cs.length, 'Each part needs its own key');
+export const GradingSettingsSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  outOf: z.number().positive().max(1000),
+  passMark: z.number().min(0).nullable(),
+  target: z.number().min(0).nullable(),
+  components: GradeComponentsSchema,
+});
+
 export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']),
   alarm: z.object({
@@ -35,6 +53,8 @@ export const SettingsSchema = z.object({
   workHours: z.object({ start: hhmm, end: hhmm }),
   sessionDefaultMinutes: z.number().int().min(15).max(480),
   communities: z.object({ notify: z.boolean() }).optional(),
+  /** Optional: users created before grades existed don't have it (AUCA default fills in). */
+  grading: GradingSettingsSchema.optional(),
   /** Optional: users created before lectures existed don't have it (defaults fill in). */
   lectures: z
     .object({
@@ -54,6 +74,7 @@ export const SettingsPatchSchema = z
     sessionDefaultMinutes: SettingsSchema.shape.sessionDefaultMinutes,
     lectures: SettingsSchema.shape.lectures.unwrap().partial(),
     communities: SettingsSchema.shape.communities.unwrap().partial(),
+    grading: GradingSettingsSchema,
     activeSemesterId: z.string().nullable(),
     timezone: z.string(),
   })
@@ -122,6 +143,14 @@ export const CourseSchema = z.object({
   /** Server-managed: Google recurring event ids for the schedule + hash of what was written. */
   scheduleGoogleEventIds: z.array(z.string()).nullable().optional(),
   scheduleGoogleHash: z.string().nullable().optional(),
+  /** Grades: credits, what the course counts toward, its own mark parts (null = the user's grading). */
+  credits: z.number().min(0).max(60).nullable().optional(),
+  category: z.enum(['major', 'general', 'elective']).nullable().optional(),
+  gradingComponents: GradeComponentsSchema.nullable().optional(),
+  /** The official course mark (on the user's outOf scale), e.g. from the transcript. Wins over computed. */
+  finalMark: z.number().min(0).max(1000).nullable().optional(),
+  /** This course retakes an earlier one; once it has a (passing) mark the earlier one leaves the averages. */
+  retakeOfId: id.nullable().optional(),
 });
 
 export const ClassSessionSchema = z.object({
@@ -283,6 +312,22 @@ export const AttendanceSchema = z.object({
   at: ms,
 });
 
+/** One mark the student got: a CAT, the midterm, an assignment… counted toward one part of the course mark. */
+export const MarkSchema = z.object({
+  ...baseFields,
+  courseId: id,
+  semesterId: id,
+  /** GradeComponent key, e.g. "cat". */
+  component: z.string().min(1).max(40),
+  title: z.string().max(200),
+  score: z.number().min(0).max(10000),
+  outOf: z.number().positive().max(10000),
+  at: ms.nullable().optional(),
+  examId: id.nullable().optional(),
+  assignmentId: id.nullable().optional(),
+  notes: z.string().max(4000).nullable().optional(),
+});
+
 export const TABLE_SCHEMAS = {
   semesters: SemesterSchema,
   courses: CourseSchema,
@@ -295,6 +340,7 @@ export const TABLE_SCHEMAS = {
   missedChecks: MissedCheckLogSchema,
   lectures: LectureSchema,
   attendance: AttendanceSchema,
+  marks: MarkSchema,
 } satisfies Record<SyncTable, z.ZodObject>;
 
 /** Schema the server accepts on push: userId/rev are assigned by the server. */

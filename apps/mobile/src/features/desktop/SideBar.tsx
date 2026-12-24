@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import {
+  Award,
   BookOpen,
   CalendarDays,
   GraduationCap,
@@ -34,13 +35,14 @@ const TABS: {
 ];
 
 const LINKS: {
-  href: '/calendar' | '/courses' | '/settings';
+  href: '/calendar' | '/courses' | '/grades' | '/settings';
   label: string;
   Icon: LucideIcon;
   key: string;
 }[] = [
   { href: '/calendar', label: 'Calendar', Icon: CalendarDays, key: 'c' },
   { href: '/courses', label: 'Courses', Icon: GraduationCap, key: 'k' },
+  { href: '/grades', label: 'Grades', Icon: Award, key: 'g' },
   { href: '/settings', label: 'Settings', Icon: Settings, key: ',' },
 ];
 
@@ -101,7 +103,7 @@ function typing(e: KeyboardEvent): boolean {
  * Big-screen navigation: Duely's tabs as a left sidebar with labels, quick add on top, and the
  * screens the phone reaches from the avatar (Calendar, Courses, Settings) one click away.
  * It stays beside every screen, not only the tabs. Keyboard: N quick add, 1–4 tabs, C calendar,
- * K courses, E export, comma settings.
+ * K courses, G grades, E export, comma settings.
  */
 export function SideBar() {
   const { c, scheme } = useTheme();

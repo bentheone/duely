@@ -106,7 +106,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 }));
 
-const withDefaults = (s: Partial<UserSettings> | undefined): UserSettings => (s ? { ...DEFAULT_SETTINGS, ...s, lectures: s.lectures ?? DEFAULT_SETTINGS.lectures } : DEFAULT_SETTINGS);
+const withDefaults = (s: Partial<UserSettings> | undefined): UserSettings => (s ? { ...DEFAULT_SETTINGS, ...s, lectures: s.lectures ?? DEFAULT_SETTINGS.lectures, grading: s.grading ?? DEFAULT_SETTINGS.grading } : DEFAULT_SETTINGS);
 
 export function useSettings(): UserSettings {
   const s = useApp((st) => st.user?.settings);

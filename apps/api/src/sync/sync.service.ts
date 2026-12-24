@@ -12,6 +12,7 @@ import {
   SERVER_MANAGED_FIELDS,
   TABLE_MODELS,
   currentRev,
+  KEEP_IF_ABSENT_FIELDS,
   reserveRevs,
   toRecord,
 } from '../db/models';
@@ -78,6 +79,9 @@ export class SyncService {
       for (const f of SERVER_MANAGED_FIELDS[table] ?? []) {
         if (existing && existing[f] && (fields[f] === undefined || fields[f] === null))
           fields[f] = existing[f];
+      }
+      for (const f of KEEP_IF_ABSENT_FIELDS[table] ?? []) {
+        if (existing && !(f in fields) && existing[f] !== undefined) fields[f] = existing[f];
       }
       const rev = await reserveRevs(userId, 1);
       try {

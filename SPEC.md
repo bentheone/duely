@@ -139,6 +139,13 @@ FileAttachment { id, userId, ownerType: "assignment"|"exam", ownerId, name, mime
   checksum (sha256) }
 
 MissedCheckLog { id, userId, courseId, classSessionId?, answer: "added"|"none"|"later", at }
+
+// Grades (added Dec 2026). Course also gets: credits?, category? ("major"|"general"|"elective"),
+// gradingComponents? (own parts, else settings.grading), finalMark? (official, wins), retakeOfId?
+Mark { id, userId, courseId, semesterId, component (GradeComponent key), title, score, outOf,
+  at?, examId?, assignmentId?, notes? }
+// settings.grading = { name, outOf, passMark?, target?, components: { key, label, weight }[] }
+// Default AUCA: midterm 30 + cat 30 + final 40 = 100, outOf 20. Maths in packages/shared/src/grades.ts.
 ```
 
 Progress (auto) = done subtasks / total subtasks (0 if none → show status-based: submitted/graded = 100).

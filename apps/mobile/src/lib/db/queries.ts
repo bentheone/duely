@@ -9,6 +9,7 @@ import type {
   Exam,
   FileAttachment,
   Lecture,
+  Mark,
   MissedCheckLog,
   Semester,
   Session,
@@ -127,6 +128,11 @@ export function useAttendance(): Attendance[] {
   return useRows<Attendance>(db.select().from(s.attendance).where(isNull(s.attendance.deletedAt)));
 }
 
+export function useMarks(): Mark[] {
+  const db = getDb();
+  return useRows<Mark>(db.select().from(s.marks).where(isNull(s.marks.deletedAt)).orderBy(asc(s.marks.at)));
+}
+
 export function useFileCache(): Map<string, { localUri: string; safUri: string | null }> {
   const db = getDb();
   const rows = useRows<{ attachmentId: string; localUri: string; safUri: string | null }>(db.select().from(s.fileCache));
@@ -149,5 +155,6 @@ export function snapshot() {
     files: db.select().from(s.files).where(isNull(s.files.deletedAt)).all() as unknown as FileAttachment[],
     lectures: db.select().from(s.lectures).where(isNull(s.lectures.deletedAt)).all() as unknown as Lecture[],
     attendance: db.select().from(s.attendance).where(isNull(s.attendance.deletedAt)).all() as unknown as Attendance[],
+    marks: db.select().from(s.marks).where(isNull(s.marks.deletedAt)).all() as unknown as Mark[],
   };
 }

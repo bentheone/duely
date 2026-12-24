@@ -326,6 +326,11 @@ export const CourseModel = model(
     scheduleRev: Number,
     scheduleGoogleEventIds: [String],
     scheduleGoogleHash: String,
+    credits: Number,
+    category: String,
+    gradingComponents: Mixed,
+    finalMark: Number,
+    retakeOfId: String,
   }),
 );
 const classSessionSchema = syncSchema({
@@ -436,6 +441,22 @@ export const AttendanceModel = model(
   syncSchema({ courseId: String, classSessionId: String, status: String, at: Number }),
 );
 
+export const MarkModel = model(
+  'Mark',
+  syncSchema({
+    courseId: String,
+    semesterId: String,
+    component: String,
+    title: String,
+    score: Number,
+    outOf: Number,
+    at: Number,
+    examId: String,
+    assignmentId: String,
+    notes: String,
+  }),
+);
+
 export const TABLE_MODELS: Record<SyncTable, Model<Record<string, unknown>>> = {
   semesters: SemesterModel,
   courses: CourseModel,
@@ -448,6 +469,7 @@ export const TABLE_MODELS: Record<SyncTable, Model<Record<string, unknown>>> = {
   missedChecks: MissedCheckLogModel,
   lectures: LectureModel,
   attendance: AttendanceModel,
+  marks: MarkModel,
 };
 
 /** Server-managed link fields that a stale client push must not clear. */
@@ -625,3 +647,11 @@ const postSchema = new Schema<CommunityPostDoc>(
 );
 postSchema.index({ communityId: 1, createdAt: -1 });
 export const CommunityPostModel = model<CommunityPostDoc>('CommunityPost', postSchema);
+
+/**
+ * Fields added after some app versions shipped: a push that leaves the key out entirely comes from an
+ * older app that can't store it, so the server keeps what it has (an explicit null still clears it).
+ */
+export const KEEP_IF_ABSENT_FIELDS: Partial<Record<SyncTable, string[]>> = {
+  courses: ['credits', 'category', 'gradingComponents', 'finalMark', 'retakeOfId'],
+};

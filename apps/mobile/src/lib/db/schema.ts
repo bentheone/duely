@@ -1,5 +1,5 @@
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { ClassSlot, GroupInfo, LectureBlock, SyncTable } from '@duely/shared';
+import type { ClassSlot, CourseCategory, GradeComponent, GroupInfo, LectureBlock, SyncTable } from '@duely/shared';
 
 /** Local mirror of §5 (flattened JSON columns for nested values) + outbox/sync_meta/file_cache (§5.2). */
 const base = {
@@ -37,6 +37,11 @@ export const courses = sqliteTable('courses', {
   scheduleRev: integer('scheduleRev'),
   scheduleGoogleEventIds: text('scheduleGoogleEventIds', { mode: 'json' }).$type<string[] | null>(),
   scheduleGoogleHash: text('scheduleGoogleHash'),
+  credits: real('credits'),
+  category: text('category').$type<CourseCategory | null>(),
+  gradingComponents: text('gradingComponents', { mode: 'json' }).$type<GradeComponent[] | null>(),
+  finalMark: real('finalMark'),
+  retakeOfId: text('retakeOfId'),
 });
 
 export const classSessions = sqliteTable('classSessions', {
@@ -146,6 +151,20 @@ export const attendance = sqliteTable('attendance', {
   at: integer('at').notNull(),
 });
 
+export const marks = sqliteTable('marks', {
+  ...base,
+  courseId: text('courseId').notNull(),
+  semesterId: text('semesterId').notNull(),
+  component: text('component').notNull(),
+  title: text('title').notNull(),
+  score: real('score').notNull(),
+  outOf: real('outOf').notNull(),
+  at: integer('at'),
+  examId: text('examId'),
+  assignmentId: text('assignmentId'),
+  notes: text('notes'),
+});
+
 export const outbox = sqliteTable('outbox', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   table: text('table').notNull(),
@@ -180,6 +199,7 @@ export const TABLES = {
   missedChecks,
   lectures,
   attendance,
+  marks,
 } satisfies Record<SyncTable, unknown>;
 
 /** Hand-written DDL (kept in step with the Drizzle tables above). Bump DB_VERSION + add a migration on change. */
@@ -218,5 +238,15 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE IF NOT EXISTS attendance (${B}, courseId TEXT NOT NULL, classSessionId TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS idx_attendance_class ON attendance(classSessionId)`,
     `ALTER TABLE sessions ADD COLUMN sourceCalendarId TEXT`,
+  ],
+  // v4: grades (course credits / category / own mark parts / official mark / retake) + marks.
+  [
+    `ALTER TABLE courses ADD COLUMN credits REAL`,
+    `ALTER TABLE courses ADD COLUMN category TEXT`,
+    `ALTER TABLE courses ADD COLUMN gradingComponents TEXT`,
+    `ALTER TABLE courses ADD COLUMN finalMark REAL`,
+    `ALTER TABLE courses ADD COLUMN retakeOfId TEXT`,
+    `CREATE TABLE IF NOT EXISTS marks (${B}, courseId TEXT NOT NULL, semesterId TEXT NOT NULL, component TEXT NOT NULL, title TEXT NOT NULL, score REAL NOT NULL, outOf REAL NOT NULL, at INTEGER, examId TEXT, assignmentId TEXT, notes TEXT)`,
+    `CREATE INDEX IF NOT EXISTS idx_marks_course ON marks(courseId)`,
   ],
 ];
