@@ -118,9 +118,15 @@ export default function Courses() {
         <T tone="muted">Course</T>
       </Pressable>
 
+      <Gap h={20} />
+      <Card onPress={() => router.push('/grades')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T>Grades and transcript</T>
+        <ChevronRight size={18} color={c.muted} />
+      </Card>
+
       {finished.length > 0 ? (
         <>
-          <Gap h={20} />
+          <Gap h={12} />
           <Card onPress={() => router.push('/courses-finished')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <T>Finished · {finished.length} {finished.length === 1 ? 'course' : 'courses'}</T>
             <ChevronRight size={18} color={c.muted} />

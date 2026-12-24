@@ -95,6 +95,18 @@ export default function CourseEdit() {
           <ChevronRight size={16} color={c.faint} />
         </Pressable>
       ) : null}
+      {!isNew ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push(`/course-grades/${id}`)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' }}
+        >
+          <T v="meta" tone="muted">
+            Marks and credits
+          </T>
+          <ChevronRight size={16} color={c.faint} />
+        </Pressable>
+      ) : null}
       <Gap h={24} />
       <View style={{ gap: 12 }}>
         <Input placeholder="Short name (e.g. PL/SQL)" value={shortName} onChangeText={setShortName} maxLength={24} accessibilityLabel="Short name" big />

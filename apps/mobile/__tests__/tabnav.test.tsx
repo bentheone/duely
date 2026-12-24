@@ -16,6 +16,7 @@ const mockCourses: Course[] = [
 jest.mock('@/lib/db/queries', () => ({
   useSemesters: () => mockSemesters,
   useActiveSemester: () => mockSemesters[0],
+  useMarks: () => [],
   useAllCourses: () => mockCourses,
   useCourses: () => ({ active: mockCourses, finished: [], byId: new Map(mockCourses.map((c) => [c.id, c])) }),
   useAssignments: () => [],

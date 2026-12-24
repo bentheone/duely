@@ -537,6 +537,109 @@ describe('google sync (mocked googleapis)', () => {
     expect(live).toEqual(['cls', 'lab']);
   });
 
+  test('marks sync; course grade fields survive pushes from older app versions', async () => {
+    const t = await ctx.signIn('grades1');
+    const auth = { Authorization: `Bearer ${t.accessToken}` };
+    const sem = semester();
+    const cid = uuidv7();
+    const t0 = Date.now();
+    const graded = course(cid, sem.id, t0, {
+      credits: 4,
+      category: 'major',
+      finalMark: 18,
+      gradingComponents: [
+        { key: 'project', label: 'Project', weight: 60 },
+        { key: 'final', label: 'Final exam', weight: 40 },
+      ],
+    });
+    const mark = {
+      ...base(uuidv7(), t0),
+      courseId: cid,
+      semesterId: sem.id,
+      component: 'project',
+      title: 'Group project',
+      score: 54,
+      outOf: 60,
+      at: t0,
+    };
+    const res = await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: graded },
+          { table: 'marks', record: mark },
+        ],
+      })
+      .expect(200);
+    expect(res.body.accepted).toEqual([sem.id, cid, mark.id]);
+    // A mark plan that doesn't add up to unique parts is refused.
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          {
+            table: 'courses',
+            record: course(uuidv7(), sem.id, t0, {
+              gradingComponents: [
+                { key: 'a', label: 'A', weight: 50 },
+                { key: 'a', label: 'B', weight: 50 },
+              ],
+            }),
+          },
+        ],
+      })
+      .expect(200)
+      .then((r) => expect(r.body.rejected).toHaveLength(1));
+    // An older app edits the course without knowing the grade fields: they stay.
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({ changes: [{ table: 'courses', record: course(cid, sem.id, t0 + 1000, { shortName: 'DB' }) }] })
+      .expect(200);
+    // A current app clears the official mark with an explicit null.
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [{ table: 'courses', record: { ...graded, updatedAt: t0 + 2000, shortName: 'DB', finalMark: null } }],
+      })
+      .expect(200);
+    const pull = await ctx.http().get('/sync/pull?since=0&tables=courses,marks').set(auth).expect(200);
+    const c = pull.body.changes.find((ch: { table: string }) => ch.table === 'courses').record;
+    expect(c).toMatchObject({ shortName: 'DB', credits: 4, category: 'major', finalMark: null });
+    expect(c.gradingComponents).toHaveLength(2);
+    expect(pull.body.changes.find((ch: { table: string }) => ch.table === 'marks').record.score).toBe(54);
+    const legacy = await ctx.http().get('/sync/pull?since=0').set(auth).expect(200);
+    expect(legacy.body.changes.some((ch: { table: string }) => ch.table === 'marks')).toBe(false);
+    // Grading rules live in settings.
+    const me = await ctx
+      .http()
+      .patch('/me/settings')
+      .set(auth)
+      .send({
+        grading: {
+          name: 'AUCA',
+          outOf: 20,
+          passMark: 10,
+          target: 17,
+          components: [
+            { key: 'midterm', label: 'Midterm', weight: 30 },
+            { key: 'cat', label: 'CAT', weight: 30 },
+            { key: 'final', label: 'Final exam', weight: 40 },
+          ],
+        },
+      })
+      .expect(200);
+    expect(me.body.settings.grading).toMatchObject({ outOf: 20, target: 17, passMark: 10 });
+  });
+
   test('attendance marks sync; sessions imported from other calendars are left alone', async () => {
     const t = await ctx.signIn('att1');
     const auth = { Authorization: `Bearer ${t.accessToken}` };

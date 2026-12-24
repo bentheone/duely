@@ -5,6 +5,21 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
+## 1.4.0
+- Grades: each course's mark is built from parts (AUCA by default: midterm 30, CAT 30, final exam
+  40, shown out of 20). Add marks out of any total; Duely shows the mark so far, the course mark,
+  and what you still need on the parts left to reach your aim
+- Courses get credits, Major / General / Elective, an optional official mark (from the transcript,
+  wins over the worked-out one), and "Retake of" (a passed retake replaces the first try)
+- Grades screen (Courses → Grades and transcript; G on a computer): semester, overall and major
+  averages, credit-weighted; your aim from Settings
+- Transcript of every semester, and a bulletin per semester with each course's parts; save either
+  as a PDF on the web and Mac app
+- Grading rules: scale, pass mark, aim and parts, for all courses or one course. Each part adds up
+  its marks (bigger tests count more) or averages them (each quiz counts the same)
+- Today: a "semester so far" card once marks are in: the semester average so far on a ring with
+  your aim marked, how much of the semester's marks are in, and a bar per course
+
 ## 1.3.0
 - Notifications open the right screen, also when the app was closed: "Add" on "New assignment
   from …?" opens Quick add for that course, "Log today's lecture" opens the lecture for that class

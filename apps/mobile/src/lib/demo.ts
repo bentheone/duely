@@ -3,6 +3,9 @@
 // Normal builds never set the flag, and nothing here talks to the API.
 import { DEFAULT_SETTINGS, startOfZonedDay } from '@duely/shared';
 import {
+  saveMark,
+  setCourseGrades,
+  upsertCourse,
   createAssignment,
   createExam,
   ensureSemester,
@@ -10,7 +13,7 @@ import {
   seedOwnerCourses,
   createSemester,
 } from '@/features/actions';
-import { applyRemote, getMeta, setMeta, setMetaJson } from './db/repo';
+import { applyRemote, getMeta, save, setMeta, setMetaJson } from './db/repo';
 import { addManualSession } from '@/features/actions';
 import { mondayOf } from '@/features/WeekStrip';
 import { setTokens } from './api';
@@ -98,5 +101,27 @@ export async function seedDemo(): Promise<void> {
     start: monday + 3 * DAY + 15 * 60 * 60 * 1000,
     minutes: 90,
   });
+  // Sample grades: credits, a few marks this semester, and a finished earlier semester for the transcript.
+  const current = ensureSemester();
+  const credits = [4, 4, 4, 3, 2, 2];
+  courses.forEach((co, i) => setCourseGrades(co.id, { credits: credits[i]!, category: i >= 4 ? 'general' : 'major' }));
+  saveMark({ courseId: net!.id, component: 'midterm', title: 'Midterm', score: 25, outOf: 30 });
+  saveMark({ courseId: net!.id, component: 'cat', title: 'CAT 1', score: 13, outOf: 15 });
+  saveMark({ courseId: net!.id, component: 'cat', title: 'CAT 2', score: 12, outOf: 15 });
+  saveMark({ courseId: plsql!.id, component: 'midterm', title: 'Midterm', score: 22, outOf: 30 });
+  saveMark({ courseId: plsql!.id, component: 'cat', title: 'Lab test', score: 26, outOf: 30 });
+  saveMark({ courseId: plsql!.id, component: 'final', title: 'Final project', score: 36, outOf: 40 });
+  const past = createSemester('Earlier semester', new Date(now - 200 * DAY).toISOString().slice(0, 10), new Date(now - 110 * DAY).toISOString().slice(0, 10));
+  const pastCourses: [string, string, number, number, 'major' | 'general'][] = [
+    ['Statistics', 'MATH 2101', 3, 15.4, 'major'],
+    ['English', 'ENGL 1101', 2, 17, 'general'],
+    ['MIS', 'INSY 2105', 3, 16.2, 'major'],
+  ];
+  pastCourses.forEach(([shortName, code, cr, mark, category], i) => {
+    const co = upsertCourse({ shortName, code, title: shortName, semesterId: past.id, status: 'finished', color: ['#475569', '#D97706', '#0D9488'][i]! });
+    setCourseGrades(co.id, { credits: cr, finalMark: mark, category });
+  });
+  save('semesters', { id: past.id, status: 'archived' });
+  useApp.getState().setActiveSemester(current.id, true);
   setMeta('demoSeeded', '1');
 }

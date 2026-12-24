@@ -21,6 +21,51 @@ export function courseColorFor(hex: string, scheme: 'light' | 'dark'): string {
 
 export const DEFAULT_TIMEZONE = 'Africa/Kigali';
 
+/** One part of a course mark, e.g. Midterm worth 30 of 100. */
+export interface GradeComponent {
+  key: string;
+  label: string;
+  /** Share of the course mark, out of 100. */
+  weight: number;
+  /**
+   * How several marks in this part combine: "sum" adds the scores and the totals (14/15 + 20/30 =
+   * 34/45); "average" averages each mark's percentage. Missing = sum.
+   */
+  combine?: 'sum' | 'average';
+}
+export interface GradingSettings {
+  /** Shown in Settings, e.g. "AUCA". */
+  name: string;
+  /** Course marks and averages are shown out of this (AUCA: 20). */
+  outOf: number;
+  /** Lowest passing course mark on the outOf scale; null = not set (no pass / fail shown). */
+  passMark: number | null;
+  /** The average the student is aiming for, on the outOf scale; null = none. */
+  target: number | null;
+  components: GradeComponent[];
+}
+
+/** AUCA's default (owner, Dec 2026): midterm 30 + CAT 30 + final exam 40 = 100, shown out of 20. */
+export const AUCA_GRADING: GradingSettings = {
+  name: 'AUCA',
+  outOf: 20,
+  passMark: null,
+  target: null,
+  components: [
+    { key: 'midterm', label: 'Midterm', weight: 30 },
+    { key: 'cat', label: 'CAT', weight: 30 },
+    { key: 'final', label: 'Final exam', weight: 40 },
+  ],
+};
+
+export const COURSE_CATEGORIES = ['major', 'general', 'elective'] as const;
+export type CourseCategory = (typeof COURSE_CATEGORIES)[number];
+export const COURSE_CATEGORY_LABELS: Record<CourseCategory, string> = {
+  major: 'Major',
+  general: 'General education',
+  elective: 'Elective',
+};
+
 export const DEFAULT_SETTINGS = {
   theme: 'system' as 'system' | 'light' | 'dark',
   alarm: { enabled: true, leadMinutes: 30, everyClass: true, snoozeMinutes: 5, ringOnSilent: true },
@@ -36,6 +81,7 @@ export const DEFAULT_SETTINGS = {
   sessionDefaultMinutes: 90,
   lectures: { logReminder: true, recapReminder: true, recapLeadMinutes: 20 },
   communities: { notify: true },
+  grading: AUCA_GRADING,
 };
 
 export type UserSettings = typeof DEFAULT_SETTINGS;
@@ -53,6 +99,7 @@ export const SYNC_TABLES = [
   'missedChecks',
   'lectures',
   'attendance',
+  'marks',
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 export const CLIENT_WRITABLE_TABLES: readonly SyncTable[] = SYNC_TABLES.filter(

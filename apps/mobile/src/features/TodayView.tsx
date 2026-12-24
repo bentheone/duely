@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react-native';
 import { Card, CourseLabel, Gap, IconButton, Screen, SmallButton, T } from '@/components/ui';
 import { useTheme } from '@/lib/theme';
 import type { TodayItem } from './today';
+import { GradeProgressCard, type GradeProgress } from './GradeProgressCard';
 
 export interface TodayViewProps {
   now: number;
@@ -21,6 +22,9 @@ export interface TodayViewProps {
   onCalendar: () => void;
   onAdd: (courseId: string, classSessionId: string) => void;
   onNo: (courseId: string, classSessionId: string) => void;
+  /** This semester's grades so far; the card shows once a course has a mark. */
+  grades?: GradeProgress | null;
+  onGrades?: () => void;
 }
 
 /** Presentational Today (§11.3 #1/#2) — tokens make the dark variant. */
@@ -98,6 +102,13 @@ export function TodayView(p: TodayViewProps) {
           </View>
         </Pressable>
       ))}
+
+      {p.grades ? (
+        <>
+          <Gap h={20} />
+          <GradeProgressCard g={p.grades} onPress={() => p.onGrades?.()} />
+        </>
+      ) : null}
     </Screen>
   );
 }
