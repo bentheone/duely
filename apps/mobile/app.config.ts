@@ -16,6 +16,13 @@ const config: ExpoConfig = {
   scheme: 'duely',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#FFFFFF',
+  // Web and the Mac app: the browser tab / window icon.
+  web: {
+    favicon: './assets/brand/expo/favicon.png',
+    name: 'Duely',
+    shortName: 'Duely',
+    themeColor: '#111317',
+  },
   android: {
     package: 'app.duely',
     adaptiveIcon: {
