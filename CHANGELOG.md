@@ -15,7 +15,10 @@ automatically with every EAS build.
   averages, credit-weighted; your aim from Settings
 - Transcript of every semester, and a bulletin per semester with each course's parts; save either
   as a PDF on the web and Mac app
-- Grading rules: scale, pass mark, aim and parts, for all courses or one course
+- Grading rules: scale, pass mark, aim and parts, for all courses or one course. Each part adds up
+  its marks (bigger tests count more) or averages them (each quiz counts the same)
+- Today: a "semester so far" card once marks are in: the semester average so far on a ring with
+  your aim marked, how much of the semester's marks are in, and a bar per course
 
 ## 1.3.0
 - Notifications open the right screen, also when the app was closed: "Add" on "New assignment

@@ -78,7 +78,11 @@ export function courseStanding(course: CourseLite, marks: MarkLite[], grading: G
     const ms = live.filter((m) => m.component === p.key && m.outOf > 0);
     const score = ms.reduce((a, m) => a + m.score, 0);
     const outOf = ms.reduce((a, m) => a + m.outOf, 0);
-    const share = outOf > 0 ? score / outOf : null;
+    const share = !ms.length
+      ? null
+      : p.combine === 'average'
+        ? ms.reduce((a, m) => a + m.score / m.outOf, 0) / ms.length
+        : score / outOf;
     return { ...p, score, outOf, count: ms.length, share, points: share == null ? null : share * p.weight };
   });
   const totalWeight = parts.reduce((a, p) => a + p.weight, 0);
@@ -226,6 +230,50 @@ export function buildTranscript(input: {
     majorAverage: weightedAverage(major(counted(all))).average,
     creditsGraded: overall.credits,
     creditsEarned,
+  };
+}
+
+export interface SemesterProgress {
+  /** Credit-weighted average of every course's mark, or its mark so far (null when nothing is marked). */
+  average: number | null;
+  /** How much of the semester's marks are in, 0–1, weighted like the average. */
+  covered: number;
+  courses: { id: string; value: number | null; covered: number; official: boolean }[];
+  /** How many marks were recorded. */
+  marks: number;
+}
+
+/**
+ * A semester as it goes: each course counts with its official or complete mark, otherwise its mark so
+ * far, weighted by credits (equally when no course has credits yet).
+ */
+export function semesterProgress(sem: Pick<TranscriptSemester, 'rows'>, marks: MarkLite[]): SemesterProgress {
+  const rows = sem.rows.filter((r) => !r.replaced);
+  const anyCredits = rows.some((r) => (r.credits ?? 0) > 0);
+  const weightOf = (r: TranscriptRow) => (anyCredits ? (r.credits ?? 0) : 1);
+  let pts = 0;
+  let w = 0;
+  let cov = 0;
+  let wAll = 0;
+  const courses = rows.map((r) => {
+    const s = r.standing;
+    const value = s.mark ?? s.soFar;
+    const covered = s.mark != null ? 1 : s.totalWeight > 0 ? s.coveredWeight / s.totalWeight : 0;
+    const weight = weightOf(r);
+    if (value != null && weight > 0) {
+      pts += value * weight;
+      w += weight;
+    }
+    cov += covered * weight;
+    wAll += weight;
+    return { id: r.course.id, value, covered, official: s.official };
+  });
+  const ids = new Set(rows.map((r) => r.course.id));
+  return {
+    average: w > 0 ? pts / w : null,
+    covered: wAll > 0 ? cov / wAll : 0,
+    courses,
+    marks: marks.filter((m) => !m.deletedAt && ids.has(m.courseId)).length,
   };
 }
 

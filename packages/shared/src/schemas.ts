@@ -19,6 +19,7 @@ export const GradeComponentSchema = z.object({
   key: z.string().trim().min(1).max(40),
   label: z.string().trim().min(1).max(40),
   weight: z.number().min(0).max(100),
+  combine: z.enum(['sum', 'average']).optional(),
 });
 export const GradeComponentsSchema = z
   .array(GradeComponentSchema)

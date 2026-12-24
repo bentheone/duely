@@ -27,6 +27,11 @@ export interface GradeComponent {
   label: string;
   /** Share of the course mark, out of 100. */
   weight: number;
+  /**
+   * How several marks in this part combine: "sum" adds the scores and the totals (14/15 + 20/30 =
+   * 34/45); "average" averages each mark's percentage. Missing = sum.
+   */
+  combine?: 'sum' | 'average';
 }
 export interface GradingSettings {
   /** Shown in Settings, e.g. "AUCA". */

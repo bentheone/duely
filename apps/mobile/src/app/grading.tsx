@@ -2,16 +2,37 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus, X } from 'lucide-react-native';
-import { AUCA_GRADING, componentKey, gradingOf, gradingProblems, type GradeComponent } from '@duely/shared';
-import { Gap, IconButton, Input, PillButton, RowView, Screen, SmallButton, T } from '@/components/ui';
+import {
+  AUCA_GRADING,
+  componentKey,
+  gradingOf,
+  gradingProblems,
+  type GradeComponent,
+} from '@duely/shared';
+import {
+  Gap,
+  IconButton,
+  Input,
+  PillButton,
+  RowView,
+  Screen,
+  SmallButton,
+  T,
+} from '@/components/ui';
 import { setCourseGrades } from '@/features/actions';
 import { numText, parseNumber } from '@/features/grades';
 import { getRecord } from '@/lib/db/repo';
 import { useApp, useSettings } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
-type Row = { key: string; label: string; weight: string };
-const toRows = (cs: GradeComponent[]): Row[] => cs.map((x) => ({ key: x.key, label: x.label, weight: numText(x.weight) }));
+type Row = { key: string; label: string; weight: string; combine: 'sum' | 'average' };
+const toRows = (cs: GradeComponent[]): Row[] =>
+  cs.map((x) => ({
+    key: x.key,
+    label: x.label,
+    weight: numText(x.weight),
+    combine: x.combine ?? 'sum',
+  }));
 
 /**
  * Grading rules. Without ?course: the user's default (scale, pass mark, aim, parts; AUCA by default).
@@ -24,7 +45,9 @@ export default function Grading() {
   const grading = gradingOf(settings);
   const update = useApp((s) => s.updateSettings);
   const course = courseId ? getRecord('courses', courseId) : null;
-  const [rows, setRows] = useState<Row[]>(toRows(course?.gradingComponents?.length ? course.gradingComponents : grading.components));
+  const [rows, setRows] = useState<Row[]>(
+    toRows(course?.gradingComponents?.length ? course.gradingComponents : grading.components),
+  );
   const [name, setName] = useState(grading.name);
   const [outOf, setOutOf] = useState(numText(grading.outOf));
   const [pass, setPass] = useState(numText(grading.passMark));
@@ -33,9 +56,15 @@ export default function Grading() {
   const components: GradeComponent[] = [];
   for (const r of rows) {
     components.push({
-      key: r.key || componentKey(r.label, components.map((x) => x.key)),
+      key:
+        r.key ||
+        componentKey(
+          r.label,
+          components.map((x) => x.key),
+        ),
       label: r.label.trim(),
       weight: parseNumber(r.weight) ?? 0,
+      ...(r.combine === 'average' ? { combine: 'average' as const } : {}),
     });
   }
   const problems = gradingProblems(components);
@@ -61,7 +90,10 @@ export default function Grading() {
   };
 
   return (
-    <Screen back footer={<PillButton title="Save" disabled={problems.length > 0} onPress={saveIt} />}>
+    <Screen
+      back
+      footer={<PillButton title="Save" disabled={problems.length > 0} onPress={saveIt} />}
+    >
       <T v="display">{course ? `${course.shortName} parts` : 'Grading rules'}</T>
       <Gap h={8} />
       <T tone="muted">
@@ -74,18 +106,43 @@ export default function Grading() {
       {!course ? (
         <>
           <View style={{ gap: 12 }}>
-            <Input placeholder="Name (e.g. AUCA)" value={name} onChangeText={setName} accessibilityLabel="Rules name" />
+            <Input
+              placeholder="Name (e.g. AUCA)"
+              value={name}
+              onChangeText={setName}
+              accessibilityLabel="Rules name"
+            />
             <RowView>
               <T style={{ width: 120 }}>Marks out of</T>
-              <Input style={{ flex: 1 }} value={outOf} onChangeText={setOutOf} keyboardType="decimal-pad" accessibilityLabel="Marks out of" />
+              <Input
+                style={{ flex: 1 }}
+                value={outOf}
+                onChangeText={setOutOf}
+                keyboardType="decimal-pad"
+                accessibilityLabel="Marks out of"
+              />
             </RowView>
             <RowView>
               <T style={{ width: 120 }}>Pass mark</T>
-              <Input style={{ flex: 1 }} placeholder="Not set" value={pass} onChangeText={setPass} keyboardType="decimal-pad" accessibilityLabel="Pass mark" />
+              <Input
+                style={{ flex: 1 }}
+                placeholder="Not set"
+                value={pass}
+                onChangeText={setPass}
+                keyboardType="decimal-pad"
+                accessibilityLabel="Pass mark"
+              />
             </RowView>
             <RowView>
               <T style={{ width: 120 }}>Your aim</T>
-              <Input style={{ flex: 1 }} placeholder="Overall average you want" value={target} onChangeText={setTarget} keyboardType="decimal-pad" accessibilityLabel="Your aim" />
+              <Input
+                style={{ flex: 1 }}
+                placeholder="Overall average you want"
+                value={target}
+                onChangeText={setTarget}
+                keyboardType="decimal-pad"
+                accessibilityLabel="Your aim"
+              />
             </RowView>
           </View>
           <Gap h={28} />
@@ -99,31 +156,60 @@ export default function Grading() {
       <Gap h={12} />
       <View style={{ gap: 10 }}>
         {rows.map((r, i) => (
-          <RowView key={`${r.key}-${i}`}>
-            <Input
-              style={{ flex: 2 }}
-              placeholder="Part (e.g. CAT)"
-              value={r.label}
-              onChangeText={(t) => setRows(rows.map((x, k) => (k === i ? { ...x, label: t } : x)))}
-              accessibilityLabel={`Part ${i + 1} name`}
-            />
-            <Input
-              style={{ flex: 1 }}
-              placeholder="Share"
-              value={r.weight}
-              onChangeText={(t) => setRows(rows.map((x, k) => (k === i ? { ...x, weight: t } : x)))}
-              keyboardType="decimal-pad"
-              accessibilityLabel={`Part ${i + 1} share`}
-            />
-            <IconButton label={`Remove ${r.label || 'part'}`} size={36} filled={false} onPress={() => setRows(rows.filter((_, k) => k !== i))}>
-              <X size={16} color={c.muted} />
-            </IconButton>
-          </RowView>
+          <View key={`${r.key}-${i}`} style={{ gap: 4 }}>
+            <RowView>
+              <Input
+                style={{ flex: 2 }}
+                placeholder="Part (e.g. CAT)"
+                value={r.label}
+                onChangeText={(t) =>
+                  setRows(rows.map((x, k) => (k === i ? { ...x, label: t } : x)))
+                }
+                accessibilityLabel={`Part ${i + 1} name`}
+              />
+              <Input
+                style={{ flex: 1 }}
+                placeholder="Share"
+                value={r.weight}
+                onChangeText={(t) =>
+                  setRows(rows.map((x, k) => (k === i ? { ...x, weight: t } : x)))
+                }
+                keyboardType="decimal-pad"
+                accessibilityLabel={`Part ${i + 1} share`}
+              />
+              <IconButton
+                label={`Remove ${r.label || 'part'}`}
+                size={36}
+                filled={false}
+                onPress={() => setRows(rows.filter((_, k) => k !== i))}
+              >
+                <X size={16} color={c.muted} />
+              </IconButton>
+            </RowView>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${r.label || 'Part'}: marks ${r.combine === 'average' ? 'averaged' : 'added up'}. Change`}
+              onPress={() =>
+                setRows(
+                  rows.map((x, k) =>
+                    k === i ? { ...x, combine: x.combine === 'average' ? 'sum' : 'average' } : x,
+                  ),
+                )
+              }
+              style={{ minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' }}
+            >
+              <T v="small" tone="muted">
+                {r.combine === 'average'
+                  ? 'Several marks: averaged (each mark counts the same)'
+                  : 'Several marks: added up (bigger tests count more)'}
+              </T>
+            </Pressable>
+          </View>
         ))}
       </View>
       <Pressable
         accessibilityRole="button"
-        onPress={() => setRows([...rows, { key: '', label: '', weight: '' }])}
+        onPress={() => setRows([...rows, { key: '', label: '', weight: '', combine: 'sum' }])}
         style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 }}
       >
         <Plus size={18} color={c.muted} />

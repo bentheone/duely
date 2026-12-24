@@ -7,6 +7,7 @@ import {
   formatMark,
   gradingProblems,
   neededFor,
+  semesterProgress,
   weightedAverage,
 } from './grades';
 
@@ -74,6 +75,38 @@ describe('courseStanding', () => {
     ];
     const s = courseStanding(course('c', { gradingComponents: own }), [mark('c', 'project', 60, 60), mark('c', 'final', 30, 40)], g);
     expect(s.computed).toBeCloseTo(18, 6);
+  });
+});
+
+describe('sum or average', () => {
+  const avg = { ...g, components: g.components.map((x) => (x.key === 'cat' ? { ...x, combine: 'average' as const } : x)) };
+  test('sum adds scores and totals; average averages percentages', () => {
+    const ms = [mark('c', 'cat', 10, 10), mark('c', 'cat', 10, 30)];
+    // Sum: 20/40 = 50% of 30. Average: (100% + 33.3%) / 2 = 66.7% of 30.
+    expect(courseStanding(course('c'), ms, g).components.find((x) => x.key === 'cat')!.points).toBeCloseTo(15, 6);
+    expect(courseStanding(course('c'), ms, avg).components.find((x) => x.key === 'cat')!.points).toBeCloseTo(20, 6);
+  });
+});
+
+describe('semesterProgress', () => {
+  test('mixes final and so-far marks by credits, with how much is in', () => {
+    const semesters = [{ id: 's1', name: 'Fall', startsOn: '2026-09-01', endsOn: '2026-12-20', status: 'active' as const, deletedAt: null }];
+    const courses = [course('a', { credits: 4, finalMark: 18 }), course('b', { credits: 2 }), course('c', { credits: 2 })];
+    const marks = [mark('b', 'midterm', 24, 30)];
+    const t = buildTranscript({ semesters, courses, marks, grading: g });
+    const p = semesterProgress(t.semesters[0]!, marks);
+    // a = 18 (4 cr), b = 16 so far (2 cr), c nothing yet.
+    expect(p.average).toBeCloseTo((18 * 4 + 16 * 2) / 6, 6);
+    // a fully in (4), b 30% in (0.6), c none, of 8 credits.
+    expect(p.covered).toBeCloseTo(4.6 / 8, 6);
+    expect(p.marks).toBe(1);
+    expect(p.courses.find((x) => x.id === 'c')!.value).toBeNull();
+  });
+  test('equal weights before credits are set', () => {
+    const semesters = [{ id: 's1', name: 'Fall', startsOn: '2026-09-01', endsOn: '2026-12-20', status: 'active' as const, deletedAt: null }];
+    const courses = [course('a', { credits: null, finalMark: 18 }), course('b', { credits: null, finalMark: 14 })];
+    const t = buildTranscript({ semesters, courses, marks: [], grading: g });
+    expect(semesterProgress(t.semesters[0]!, []).average).toBe(16);
   });
 });
 

@@ -55,6 +55,7 @@ import Grades from '@/app/grades';
 import CourseGrades from '@/app/course-grades/[id]';
 import Transcript from '@/app/transcript';
 import Grading from '@/app/grading';
+import { GradeProgressCard } from '@/features/GradeProgressCard';
 
 beforeEach(() => {
   mockParams = {};
@@ -112,5 +113,42 @@ describe('grades screens', () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       grading: expect.objectContaining({ name: 'AUCA', outOf: 20, target: 17, components: expect.arrayContaining([expect.objectContaining({ key: 'final', weight: 40 })]) }),
     });
+  });
+
+  test('Grading rules: a part can average its marks', async () => {
+    await render(<Grading />);
+    await fireEvent.press(screen.getByLabelText('CAT: marks added up. Change'));
+    expect(screen.getByText('Several marks: averaged (each mark counts the same)')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save'));
+    expect(mockUpdate).toHaveBeenCalledWith({
+      grading: expect.objectContaining({ components: expect.arrayContaining([{ key: 'cat', label: 'CAT', weight: 30, combine: 'average' }]) }),
+    });
+  });
+
+  test('Today card: average so far against the aim, a bar per course', async () => {
+    const onPress = jest.fn();
+    await render(
+      <GradeProgressCard
+        g={{
+          semesterName: 'Fall 2026',
+          average: 16.8,
+          outOf: 20,
+          target: 17,
+          covered: 0.4,
+          marks: 5,
+          courses: [
+            { id: 'net', name: 'Networks', color: '#2563EB', value: 17 },
+            { id: 'c', name: 'C', color: '#0D9488', value: null },
+          ],
+        }}
+        onPress={onPress}
+      />,
+    );
+    expect(screen.getByText('Fall 2026 so far')).toBeTruthy();
+    expect(screen.getByText('Nearly there: 0.2 below your aim of 17.')).toBeTruthy();
+    expect(screen.getByText("5 marks in · 40% of the semester's marks")).toBeTruthy();
+    expect(screen.getByText('Networks')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Fall 2026 so far'));
+    expect(onPress).toHaveBeenCalled();
   });
 });
