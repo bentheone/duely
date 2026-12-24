@@ -1446,40 +1446,40 @@ describe('email and password sign-in', () => {
       .post('/auth/register')
       .send({
         name: 'Ada',
-        email: 'Ada@Example.com',
+        email: 'PW-Ada@Example.com',
         password: 'correct horse',
         timezone: 'Africa/Kigali',
       })
       .expect(202);
     expect(r.body.status).toBe('verify-email');
     const mail = ctx.mail.sent.at(-1)!;
-    expect(mail.to).toBe('ada@example.com');
+    expect(mail.to).toBe('pw-ada@example.com');
     expect(mail.text).toContain('https://app.duely.test/verify-email?token=');
 
     // Not confirmed yet: right password still can't sign in.
     const early = await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'ada@example.com', password: 'correct horse' })
+      .send({ email: 'pw-ada@example.com', password: 'correct horse' })
       .expect(403);
     expect(early.body.code ?? early.body.message?.code).toBeDefined();
 
     const token = tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email');
     const v = await ctx.http().post('/auth/email/verify').send({ token }).expect(200);
     expect(v.body.accessToken).toBeTruthy();
-    expect(v.body.user.email).toBe('ada@example.com');
+    expect(v.body.user.email).toBe('pw-ada@example.com');
     expect(v.body.user.googleSub).toBe('');
     expect(v.body.google.connected).toBe(false);
 
     await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'ada@example.com', password: 'wrong password' })
+      .send({ email: 'pw-ada@example.com', password: 'wrong password' })
       .expect(401);
     const ok = await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'ADA@example.com', password: 'correct horse' })
+      .send({ email: 'PW-ADA@example.com', password: 'correct horse' })
       .expect(200);
     const me = await ctx
       .http()
@@ -1492,7 +1492,7 @@ describe('email and password sign-in', () => {
     await ctx
       .http()
       .post('/auth/register')
-      .send({ name: 'Eve', email: 'ada@example.com', password: 'another one' })
+      .send({ name: 'Eve', email: 'pw-ada@example.com', password: 'another one' })
       .expect(409);
   });
 
@@ -1504,17 +1504,35 @@ describe('email and password sign-in', () => {
       .send({ name: 'X', email: 'gmailuser@example.com', password: 'whatever12' })
       .expect(409);
 
-    ctx.mail.sent.length = 0;
+    // owner@example.com already signs in with Google in these tests, so it's refused outright.
     await ctx
       .http()
       .post('/auth/register')
       .send({ name: 'Not owner', email: 'owner@example.com', password: 'whatever12' })
-      .expect(202);
-    const token = tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email');
-    const v = await ctx.http().post('/auth/email/verify').send({ token }).expect(200);
-    expect(v.body.user.isAdmin).toBe(false);
-    const u = await UserModel.findById(v.body.user.id).lean();
-    expect(u!.googleSub.startsWith('local:')).toBe(true);
+      .expect(409);
+
+    // An admin email with no Google account yet still gets no admin rights through a password.
+    process.env.ADMIN_EMAILS = 'pw-admin@example.com';
+    try {
+      ctx.mail.sent.length = 0;
+      await ctx
+        .http()
+        .post('/auth/register')
+        .send({ name: 'Not admin', email: 'pw-admin@example.com', password: 'whatever12' })
+        .expect(202);
+      const token = tokenFrom(ctx.mail.sent.at(-1)!.text, 'verify-email');
+      const v = await ctx.http().post('/auth/email/verify').send({ token }).expect(200);
+      expect(v.body.user.isAdmin).toBe(false);
+      await ctx
+        .http()
+        .get('/admin/summary')
+        .set('Authorization', `Bearer ${v.body.accessToken}`)
+        .expect(403);
+      const u = await UserModel.findById(v.body.user.id).lean();
+      expect(u!.googleSub.startsWith('local:')).toBe(true);
+    } finally {
+      delete process.env.ADMIN_EMAILS;
+    }
   });
 
   test('forgot password emails a link that sets a new password and signs out other devices', async () => {
@@ -1522,7 +1540,7 @@ describe('email and password sign-in', () => {
     await ctx
       .http()
       .post('/auth/register')
-      .send({ name: 'Bo', email: 'bo@example.com', password: 'first password' })
+      .send({ name: 'Bo', email: 'pw-bo@example.com', password: 'first password' })
       .expect(202);
     await ctx
       .http()
@@ -1532,7 +1550,7 @@ describe('email and password sign-in', () => {
     const before = await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'bo@example.com', password: 'first password' })
+      .send({ email: 'pw-bo@example.com', password: 'first password' })
       .expect(200);
 
     await ctx
@@ -1540,7 +1558,7 @@ describe('email and password sign-in', () => {
       .post('/auth/password/forgot')
       .send({ email: 'nobody@example.com' })
       .expect(204); // same answer
-    await ctx.http().post('/auth/password/forgot').send({ email: 'bo@example.com' }).expect(204);
+    await ctx.http().post('/auth/password/forgot').send({ email: 'pw-bo@example.com' }).expect(204);
     const reset = tokenFrom(ctx.mail.sent.at(-1)!.text, 'reset-password');
     await ctx
       .http()
@@ -1566,12 +1584,12 @@ describe('email and password sign-in', () => {
     await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'bo@example.com', password: 'first password' })
+      .send({ email: 'pw-bo@example.com', password: 'first password' })
       .expect(401);
     await ctx
       .http()
       .post('/auth/login')
-      .send({ email: 'bo@example.com', password: 'second password' })
+      .send({ email: 'pw-bo@example.com', password: 'second password' })
       .expect(200);
   });
 
@@ -1581,7 +1599,7 @@ describe('email and password sign-in', () => {
       await ctx
         .http()
         .post('/auth/register')
-        .send({ name: 'Cy', email: 'cy@example.com', password: 'a password' })
+        .send({ name: 'Cy', email: 'pw-cy@example.com', password: 'a password' })
         .expect(503);
     } finally {
       ctx.mail.configured = true;
