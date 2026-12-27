@@ -2,7 +2,7 @@
 
 Versions follow `major.minor.patch`: **minor** for new features, **patch** for fixes. Keep
 `apps/mobile/app.config.ts` (`version`), every `package.json`, and `API_VERSION` in
-`apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
+`apps/api/src/version.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
 ## 1.5.0

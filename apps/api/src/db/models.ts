@@ -682,3 +682,97 @@ export const DriveLinkModel = model<DriveLinkDoc>(
     { versionKey: false },
   ).index({ userId: 1, kind: 1, refId: 1 }, { unique: true }),
 );
+
+/**
+ * AI connector (MCP) sign-in: AI apps that registered themselves (OAuth dynamic client registration),
+ * one-time codes, and the connections a student allowed, with their hashed tokens. Server-only.
+ */
+export interface OAuthClientDoc {
+  _id: string;
+  name: string;
+  redirectUris: string[];
+  createdAt: number;
+}
+export const OAuthClientModel = model<OAuthClientDoc>(
+  'OAuthClient',
+  new Schema<OAuthClientDoc>(
+    { _id: String, name: String, redirectUris: [String], createdAt: Number },
+    { versionKey: false },
+  ),
+);
+
+export interface OAuthCodeDoc {
+  _id: string; // sha256 of the code
+  clientId: string;
+  userId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  resource: string | null;
+  expiresAt: number;
+  usedAt: number | null;
+}
+export const OAuthCodeModel = model<OAuthCodeDoc>(
+  'OAuthCode',
+  new Schema<OAuthCodeDoc>(
+    {
+      _id: String,
+      clientId: String,
+      userId: String,
+      redirectUri: String,
+      codeChallenge: String,
+      resource: { type: String, default: null },
+      expiresAt: Number,
+      usedAt: { type: Number, default: null },
+    },
+    { versionKey: false },
+  ),
+);
+
+/** One AI app a student connected. Disconnecting revokes it and every token it holds. */
+export interface AiConnectionDoc {
+  _id: string;
+  userId: string;
+  clientId: string;
+  clientName: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+}
+export const AiConnectionModel = model<AiConnectionDoc>(
+  'AiConnection',
+  new Schema<AiConnectionDoc>(
+    {
+      _id: String,
+      userId: { type: String, index: true },
+      clientId: String,
+      clientName: String,
+      createdAt: Number,
+      lastUsedAt: { type: Number, default: null },
+      revokedAt: { type: Number, default: null },
+    },
+    { versionKey: false },
+  ),
+);
+
+export interface AiTokenDoc {
+  _id: string; // sha256 of the token
+  kind: 'access' | 'refresh';
+  connectionId: string;
+  userId: string;
+  expiresAt: number;
+  usedAt: number | null;
+}
+export const AiTokenModel = model<AiTokenDoc>(
+  'AiToken',
+  new Schema<AiTokenDoc>(
+    {
+      _id: String,
+      kind: String,
+      connectionId: { type: String, index: true },
+      userId: String,
+      expiresAt: Number,
+      usedAt: { type: Number, default: null },
+    },
+    { versionKey: false },
+  ),
+);
