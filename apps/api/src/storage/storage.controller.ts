@@ -31,6 +31,7 @@ import {
   LOCAL_SUB_PREFIX,
 } from '../db/models';
 import { GoogleSyncService } from '../google/google-sync.service';
+import { DriveNotes } from '../drive/drive-notes';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const MIME_EXT: Record<string, string> = {
@@ -279,7 +280,10 @@ export class StorageController {
       throw new BadRequestException('Google Drive not granted');
     const api = this.google.api(acc);
     let folderId = acc.driveFolderId;
-    if (!folderId) {
+    if (b.courseId) {
+      // Into the course's own folder (Duely › semester › course).
+      folderId = await new DriveNotes(this.google).courseFolder(u.userId, b.courseId, api);
+    } else if (!folderId) {
       folderId = await api.createDriveFolder('Duely');
       await IntegrationAccountModel.updateOne(
         { _id: acc._id },

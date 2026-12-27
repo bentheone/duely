@@ -24,6 +24,8 @@ export interface FakeGoogle extends GoogleApi {
   taskLists: { id: string; title: string }[];
   busy: Interval[];
   calls: string[];
+  /** Drive files Duely made in the fake: id → name, parent, trashed, and the HTML of docs. */
+  drive: Map<string, { name: string; parentId: string | null; trashed: boolean; html?: string }>;
 }
 
 export function fakeGoogle(): FakeGoogle {
@@ -36,6 +38,7 @@ export function fakeGoogle(): FakeGoogle {
     taskLists: [],
     busy: [],
     calls: [],
+    drive: new Map(),
     async listCalendars() {
       return f.calendars;
     },
@@ -107,7 +110,34 @@ export function fakeGoogle(): FakeGoogle {
     async createDriveFolder() {
       return 'folder1';
     },
-    async createResumableUpload() {
+    async ensureDriveFolder({ id, name, parentId }) {
+      const cur = id ? f.drive.get(id) : undefined;
+      if (id && cur && !cur.trashed) {
+        if (cur.name !== name) {
+          cur.name = name;
+          f.calls.push(`renameFolder:${name}`);
+        }
+        return id;
+      }
+      const nid = nextId('fold');
+      f.drive.set(nid, { name, parentId, trashed: false });
+      f.calls.push(`createFolder:${name}`);
+      return nid;
+    },
+    async upsertDriveDoc({ id, name, html, parentId }) {
+      const cur = id ? f.drive.get(id) : undefined;
+      if (id && cur && !cur.trashed) {
+        Object.assign(cur, { name, html });
+        f.calls.push(`updateDoc:${name}`);
+        return id;
+      }
+      const nid = nextId('doc');
+      f.drive.set(nid, { name, parentId, trashed: false, html });
+      f.calls.push(`createDoc:${name}`);
+      return nid;
+    },
+    async createResumableUpload(folderId) {
+      f.calls.push(`upload:${folderId}`);
       return 'https://upload.example/session';
     },
     async accessToken() {

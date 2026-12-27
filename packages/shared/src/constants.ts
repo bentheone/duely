@@ -82,6 +82,7 @@ export const DEFAULT_SETTINGS = {
   lectures: { logReminder: true, recapReminder: true, recapLeadMinutes: 20 },
   communities: { notify: true },
   grading: AUCA_GRADING,
+  drive: { lectureNotes: false },
 };
 
 export type UserSettings = typeof DEFAULT_SETTINGS;

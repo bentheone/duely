@@ -172,10 +172,22 @@ export async function pickFilesToStage(): Promise<{ uri: string; name: string; m
 const backoff = new Map<string, { attempts: number; nextAt: number }>();
 let uploading = false;
 
+/** The course a file belongs to (through its assignment, exam or lecture). */
+function courseOf(f: FileAttachment): string | null {
+  const snap = snapshot();
+  const owner =
+    f.ownerType === 'assignment'
+      ? snap.assignments.find((a) => a.id === f.ownerId)
+      : f.ownerType === 'exam'
+        ? snap.exams.find((e) => e.id === f.ownerId)
+        : snap.lectures.find((l) => l.id === f.ownerId);
+  return owner?.courseId ?? null;
+}
+
 function folderFor(f: FileAttachment): string {
   const snap = snapshot();
-  const owner = f.ownerType === 'assignment' ? snap.assignments.find((a) => a.id === f.ownerId) : snap.exams.find((e) => e.id === f.ownerId);
-  const course = owner ? snap.courses.find((c) => c.id === owner.courseId) : undefined;
+  const courseId = courseOf(f);
+  const course = courseId ? snap.courses.find((c) => c.id === courseId) : undefined;
   const sem = course ? snap.semesters.find((s) => s.id === course.semesterId) : undefined;
   return [sem?.name, course?.shortName].filter(Boolean).map((s) => safeName(String(s)).replace(/\//g, '-')).join('/');
 }
@@ -184,7 +196,10 @@ async function uploadOne(f: FileAttachment, localUri: string): Promise<void> {
   const setUpload = useApp.getState().setUpload;
   setUpload(f.id, { status: 'uploading', progress: 0 });
   if (f.provider === 'gdrive') {
-    const { uploadUrl } = await api<{ uploadUrl: string }>('/files/drive-session', { body: { attachmentId: f.id, name: f.name, mime: f.mime, size: f.size } });
+    const courseId = courseOf(f);
+    const { uploadUrl } = await api<{ uploadUrl: string }>('/files/drive-session', {
+      body: { attachmentId: f.id, name: f.name, mime: f.mime, size: f.size, ...(courseId ? { courseId } : {}) },
+    });
     const res = await FS.uploadAsync(uploadUrl, localUri, {
       httpMethod: 'PUT',
       uploadType: FS.FileSystemUploadType.BINARY_CONTENT,

@@ -231,6 +231,13 @@ Native behaviour:
 - Download for offline when opened, or when "Keep offline" is on for the assignment (default on for assignments due in the next 14 days).
 - Background retries with exponential backoff; upload state shown subtly (dot on the file tile).
 
+### 9.2.1 Notes in Drive (1.5.0)
+With `drive.file` only, Duely keeps its own folders: Duely › semester › course (made or renamed on
+`POST /drive/courses/:id/folder`) and one Google Doc per lecture (`POST /drive/lectures/:id`, HTML
+converted by Drive, updated in place). The ids live server-side in `drivelinks` (never synced);
+`GET /drive` returns the links. `files/drive-session` takes an optional `courseId` to upload into the
+course folder. Files added to these folders from Drive itself stay invisible to Duely.
+
 ### 9.3 Phone folder & open-with
 - Settings → "Phone folder": user grants a directory once via Storage Access Framework (`FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync`) — suggest `Documents/Duely`. Mirror files to `{Semester}/{Course shortName}/{Assignment title}/{file}`.
 - "Open with…": get a `content://` URI (`FileSystem.getContentUriAsync`) and launch `ACTION_VIEW` via `expo-intent-launcher` with the MIME type and `FLAG_GRANT_READ_URI_PERMISSION`; fallback `expo-sharing`.

@@ -655,3 +655,30 @@ export const CommunityPostModel = model<CommunityPostDoc>('CommunityPost', postS
 export const KEEP_IF_ABSENT_FIELDS: Partial<Record<SyncTable, string[]>> = {
   courses: ['credits', 'category', 'gradingComponents', 'finalMark', 'retakeOfId'],
 };
+
+/**
+ * What Duely made in a user's Google Drive (server-only, never synced): the semester and course folders
+ * under the Duely folder, and the Google Doc each lecture's notes were saved to.
+ */
+export interface DriveLinkDoc {
+  _id: string;
+  userId: string;
+  kind: 'semester' | 'course' | 'lecture';
+  refId: string;
+  driveId: string;
+  savedAt: number;
+}
+export const DriveLinkModel = model<DriveLinkDoc>(
+  'DriveLink',
+  new Schema<DriveLinkDoc>(
+    {
+      _id: String,
+      userId: { type: String, required: true, index: true },
+      kind: { type: String, required: true },
+      refId: { type: String, required: true },
+      driveId: { type: String, required: true },
+      savedAt: Number,
+    },
+    { versionKey: false },
+  ).index({ userId: 1, kind: 1, refId: 1 }, { unique: true }),
+);

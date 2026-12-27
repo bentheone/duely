@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Camera,
@@ -25,10 +25,12 @@ import { BlockEditor, type Focus } from '@/features/lecture/BlockEditor';
 import { block, insertAfter, isEmptyDoc, outline, toggleType } from '@/features/lecture/blocks';
 import { addDocument, addPhoto, RecorderSheet } from '@/features/lecture/media';
 import { ShareSheet } from '@/features/ShareSheet';
+import { driveError } from '@/features/DriveNotes';
+import { saveLectureToDrive, useDriveStatus, useRefreshDrive } from '@/lib/drive';
 import { createLecture } from '@/features/actions';
 import { snapshot, useCourses, useFiles, useLecture } from '@/lib/db/queries';
 import { getRecord, remove, save } from '@/lib/db/repo';
-import { useTz } from '@/lib/store';
+import { useApp, useSettings, useTz } from '@/lib/store';
 import { FONTS, useTheme } from '@/lib/theme';
 
 const SAVE_DELAY = 600;
@@ -85,6 +87,33 @@ export default function LectureScreen() {
   const [focus, setFocus] = useState<Focus>(null);
   const [sheet, setSheet] = useState<null | 'course' | 'more' | 'share' | 'record' | 'photo'>(null);
   const [recap, setRecap] = useState(params.recap === '1');
+  const online = useApp((st) => st.online);
+  const autoDrive = useSettings().drive?.lectureNotes === true;
+  const drive = useDriveStatus();
+  const refreshDrive = useRefreshDrive();
+  const savedDoc = id ? drive.data?.lectures[id] : undefined;
+  const toDrive = useCallback(
+    async (open: boolean) => {
+      if (!id) return;
+      flushRef.current();
+      try {
+        const r = await saveLectureToDrive(id, drive.data);
+        if (!r) return;
+        void refreshDrive();
+        if (open) Alert.alert('Saved to Drive', 'Your notes are a Google Doc in this course’s Drive folder.', [
+          { text: 'OK' },
+          { text: 'Open', onPress: () => void Linking.openURL(r.url) },
+        ]);
+      } catch (e) {
+        if (open) Alert.alert('Drive', driveError(e));
+      }
+    },
+    [id, drive.data],
+  );
+  const toDriveRef = useRef(toDrive);
+  toDriveRef.current = toDrive;
+  const autoDriveRef = useRef(false);
+  autoDriveRef.current = autoDrive && !!drive.data?.granted;
 
   useEffect(() => {
     if (!lec || loaded === lec.id) return;
@@ -123,6 +152,8 @@ export default function LectureScreen() {
       const cur = getRecord('lectures', id);
       const empty = cur && !cur.deletedAt && !cur.title.trim() && !cur.topics.length && isEmptyDoc(cur.blocks) && !snapshot().files.some((f) => f.ownerType === 'lecture' && f.ownerId === id);
       if (empty) remove('lectures', id);
+      // Saves to Drive by itself when the student turned that on (and Drive is already allowed).
+      else if (autoDriveRef.current && cur && !cur.deletedAt) void toDriveRef.current(false);
     },
     [id],
   );
@@ -336,9 +367,25 @@ export default function LectureScreen() {
       </Sheet>
       <Sheet visible={sheet === 'more'} onClose={() => setSheet(null)}>
         <OptionList
-          options={[{ value: 'delete', label: 'Delete lecture' }]}
-          onSelect={() => {
+          options={[
+            ...(online
+              ? [
+                  { value: 'drive', label: savedDoc ? 'Update notes in Drive' : 'Save notes to Drive', hint: 'A Google Doc in the course folder' },
+                  ...(savedDoc ? [{ value: 'open', label: 'Open notes in Drive' }] : []),
+                ]
+              : []),
+            { value: 'delete', label: 'Delete lecture' },
+          ]}
+          onSelect={(v) => {
             setSheet(null);
+            if (v === 'drive') {
+              void toDrive(true);
+              return;
+            }
+            if (v === 'open') {
+              if (savedDoc) void Linking.openURL(savedDoc.url);
+              return;
+            }
             Alert.alert('Delete this lecture?', 'Notes, photos and voice notes in it go too.', [
               { text: 'Cancel', style: 'cancel' },
               {
