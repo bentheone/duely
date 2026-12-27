@@ -32,7 +32,7 @@ export function StorageSetup({ onDone, back }: { onDone: () => void; back?: bool
       if (current === 'owner') {
         await api<StorageInfo>('/storage', { method: 'PUT', body: { provider: 'cloudinary', useOwner: true, pdfDeliveryConfirmed: true } });
       } else if (current === 'gdrive') {
-        const ok = await grantDriveScope();
+        const ok = await grantDriveScope({ forStorage: true });
         if (!ok) throw new Error('Google Drive access wasn’t granted.');
         await api<StorageInfo>('/storage', { method: 'PUT', body: { provider: 'gdrive' } });
       } else if (current === 'cloudinary') {

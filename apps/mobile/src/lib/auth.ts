@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import type { AuthTokens, User } from '@duely/shared';
 import { api, getTokens, setTokens } from './api';
@@ -5,7 +6,7 @@ import { DRIVE_SCOPE, GOOGLE_SCOPES, GOOGLE_WEB_CLIENT_ID } from './config';
 import { resetLocalData } from './db/client';
 import { useApp } from './store';
 import { syncNow } from './sync/engine';
-import { redirectUri as webRedirectUri } from './webAuth';
+import { markDriveForStorage, redirectUri as webRedirectUri } from './webAuth';
 
 let configured = false;
 function configure(extraScopes: string[] = []) {
@@ -109,9 +110,13 @@ export async function completeWebScopeGrant(code: string): Promise<string[]> {
   return out.scopes;
 }
 
-/** Incremental consent for Drive storage (only when the user picks Drive). */
-export async function grantDriveScope(): Promise<boolean> {
+/**
+ * Incremental consent for Drive: for Drive storage (`forStorage`, Settings → Storage) or for course
+ * notes folders. On the web this leaves the page; the callback sets Drive storage only for the first.
+ */
+export async function grantDriveScope(opts: { forStorage?: boolean } = {}): Promise<boolean> {
   if (!configured) configure();
+  if (Platform.OS === 'web') markDriveForStorage(!!opts.forStorage);
   let code: string | null = null;
   try {
     const r = await GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] });

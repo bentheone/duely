@@ -108,3 +108,20 @@ export function takePendingWebAuth(state: string | null): PendingWebAuth | null 
     return null;
   }
 }
+
+/**
+ * Whether the Drive permission being asked for is to store files in Drive (Settings → Storage), so the
+ * callback switches storage to Drive only then, not when Drive is allowed for course notes.
+ */
+const DRIVE_FOR_STORAGE = 'duely.oauth.driveForStorage';
+export function markDriveForStorage(forStorage: boolean) {
+  if (typeof sessionStorage === 'undefined') return;
+  if (forStorage) sessionStorage.setItem(DRIVE_FOR_STORAGE, '1');
+  else sessionStorage.removeItem(DRIVE_FOR_STORAGE);
+}
+export function takeDriveForStorage(): boolean {
+  if (typeof sessionStorage === 'undefined') return false;
+  const v = sessionStorage.getItem(DRIVE_FOR_STORAGE) === '1';
+  sessionStorage.removeItem(DRIVE_FOR_STORAGE);
+  return v;
+}

@@ -5,6 +5,10 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
+## 1.5.1
+- Web and Mac app: allowing Google Drive for course notes no longer switches your file storage to
+  Drive (only Settings → Storage does)
+
 ## 1.5.0
 - Notes in Google Drive: each course gets its own folder, Duely › semester › course, made the first
   time you open "Make a notes folder in Drive" on the course's page. Renamed courses rename their
