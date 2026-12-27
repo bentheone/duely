@@ -62,6 +62,13 @@ export interface GoogleApi {
   patchTask(listId: string, taskId: string, patch: Partial<GTask>): Promise<GTask>;
   deleteTask(listId: string, taskId: string): Promise<void>;
   createDriveFolder(name: string): Promise<string>;
+  /**
+   * Keeps a folder Duely made: renames it when the name changed, makes a new one (under parentId) when
+   * there is none yet or it was deleted or trashed. Returns its id.
+   */
+  ensureDriveFolder(opts: { id: string | null; name: string; parentId: string | null }): Promise<string>;
+  /** Writes HTML as a Google Doc: updates the existing doc, or creates it in parentId. Returns its id. */
+  upsertDriveDoc(opts: { id: string | null; name: string; html: string; parentId: string }): Promise<string>;
   createResumableUpload(
     folderId: string,
     name: string,
@@ -325,6 +332,48 @@ class RealGoogleApi implements GoogleApi {
   async createDriveFolder(name: string) {
     const r = await this.drive.files.create({
       requestBody: { name, mimeType: 'application/vnd.google-apps.folder' },
+      fields: 'id',
+    });
+    return r.data.id!;
+  }
+
+  async ensureDriveFolder({ id, name, parentId }: { id: string | null; name: string; parentId: string | null }) {
+    if (id) {
+      try {
+        const r = await this.drive.files.get({ fileId: id, fields: 'id,name,trashed' });
+        if (!r.data.trashed) {
+          if (r.data.name !== name) await this.drive.files.update({ fileId: id, requestBody: { name } });
+          return id;
+        }
+      } catch (e) {
+        const code = (e as { code?: number }).code;
+        if (code !== 404 && code !== 403) throw e;
+      }
+    }
+    const r = await this.drive.files.create({
+      requestBody: { name, mimeType: 'application/vnd.google-apps.folder', ...(parentId ? { parents: [parentId] } : {}) },
+      fields: 'id',
+    });
+    return r.data.id!;
+  }
+
+  async upsertDriveDoc({ id, name, html, parentId }: { id: string | null; name: string; html: string; parentId: string }) {
+    const media = { mimeType: 'text/html', body: html };
+    if (id) {
+      try {
+        const cur = await this.drive.files.get({ fileId: id, fields: 'id,trashed' });
+        if (!cur.data.trashed) {
+          await this.drive.files.update({ fileId: id, requestBody: { name }, media, fields: 'id' });
+          return id;
+        }
+      } catch (e) {
+        const code = (e as { code?: number }).code;
+        if (code !== 404 && code !== 403) throw e;
+      }
+    }
+    const r = await this.drive.files.create({
+      requestBody: { name, mimeType: 'application/vnd.google-apps.document', parents: [parentId] },
+      media,
       fields: 'id',
     });
     return r.data.id!;

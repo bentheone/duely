@@ -5,6 +5,16 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
+## 1.5.0
+- Notes in Google Drive: each course gets its own folder, Duely › semester › course, made the first
+  time you open "Make a notes folder in Drive" on the course's page. Renamed courses rename their
+  folder
+- Lectures: "Save notes to Drive" (lecture → More) saves the notes as a Google Doc in the course
+  folder, and updates the same doc next time. Settings → Files → "Lecture notes in Drive" does it by
+  itself whenever you close a lecture
+- Files you attach with Drive storage go into their course's folder instead of the flat Duely folder
+- Duely still only sees the files it makes in Drive (no new Google permission)
+
 ## 1.4.0
 - Grades: each course's mark is built from parts (AUCA by default: midterm 30, CAT 30, final exam
   40, shown out of 20). Add marks out of any total; Duely shows the mark so far, the course mark,

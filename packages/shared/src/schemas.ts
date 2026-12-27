@@ -54,6 +54,8 @@ export const SettingsSchema = z.object({
   workHours: z.object({ start: hhmm, end: hhmm }),
   sessionDefaultMinutes: z.number().int().min(15).max(480),
   communities: z.object({ notify: z.boolean() }).optional(),
+  /** Optional: Drive notes. lectureNotes = save each lecture's notes to its course's Drive folder by itself. */
+  drive: z.object({ lectureNotes: z.boolean() }).optional(),
   /** Optional: users created before grades existed don't have it (AUCA default fills in). */
   grading: GradingSettingsSchema.optional(),
   /** Optional: users created before lectures existed don't have it (defaults fill in). */
@@ -76,6 +78,7 @@ export const SettingsPatchSchema = z
     lectures: SettingsSchema.shape.lectures.unwrap().partial(),
     communities: SettingsSchema.shape.communities.unwrap().partial(),
     grading: GradingSettingsSchema,
+    drive: SettingsSchema.shape.drive.unwrap().partial(),
     activeSemesterId: z.string().nullable(),
     timezone: z.string(),
   })
@@ -395,6 +398,8 @@ export const FileSignSchema = z.object({
 });
 export const DriveSessionSchema = z.object({
   attachmentId: id,
+  /** Put the file in this course's Drive folder (Duely › semester › course) instead of the Duely folder. */
+  courseId: id.optional(),
   name: z.string().min(1).max(255),
   mime: z.string().max(200),
   size: z.number().int().positive(),

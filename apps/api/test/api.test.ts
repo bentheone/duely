@@ -537,6 +537,92 @@ describe('google sync (mocked googleapis)', () => {
     expect(live).toEqual(['cls', 'lab']);
   });
 
+  test('Drive notes: course folders under Duely › semester, lecture notes as one Google Doc', async () => {
+    const t = await ctx.signIn('drive1');
+    const auth = { Authorization: `Bearer ${t.accessToken}` };
+    const sem = semester();
+    const cid = uuidv7();
+    const lid = uuidv7();
+    const t0 = Date.now();
+    const lecture = {
+      ...base(lid, t0),
+      courseId: cid,
+      semesterId: sem.id,
+      classSessionId: null,
+      at: t0,
+      title: 'Cursors',
+      topics: ['Explicit cursors'],
+      blocks: [{ id: 'b1', type: 'bullet', text: 'OPEN, FETCH, CLOSE' }],
+    };
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({
+        changes: [
+          { table: 'semesters', record: sem },
+          { table: 'courses', record: course(cid, sem.id, t0) },
+          { table: 'lectures', record: lecture },
+        ],
+      })
+      .expect(200);
+    // Not granted yet.
+    expect((await ctx.http().get('/drive').set(auth).expect(200)).body.granted).toBe(false);
+    await ctx.http().post(`/drive/courses/${cid}/folder`).set(auth).expect(400);
+    await IntegrationAccountModel.updateOne(
+      { userId: t.userId },
+      { $push: { scopes: 'https://www.googleapis.com/auth/drive.file' } },
+    );
+    const before = ctx.google.calls.length;
+    const f1 = await ctx.http().post(`/drive/courses/${cid}/folder`).set(auth).expect(200);
+    expect(f1.body.url).toMatch(/^https:\/\/drive\.google\.com\/drive\/folders\//);
+    expect(ctx.google.calls.slice(before)).toEqual([
+      'createFolder:Duely',
+      'createFolder:Fall 2026',
+      'createFolder:PL/SQL (INSY 8311)',
+    ]);
+    // Asking again reuses the same folders; a renamed course renames its folder.
+    expect((await ctx.http().post(`/drive/courses/${cid}/folder`).set(auth).expect(200)).body.url).toBe(f1.body.url);
+    await ctx
+      .http()
+      .post('/sync/push')
+      .set(auth)
+      .send({ changes: [{ table: 'courses', record: course(cid, sem.id, t0 + 1000, { shortName: 'DB' }) }] })
+      .expect(200);
+    await ctx.http().post(`/drive/courses/${cid}/folder`).set(auth).expect(200);
+    expect(ctx.google.calls).toContain('renameFolder:DB (INSY 8311)');
+    // Lecture notes: created once, then updated in place.
+    const d1 = await ctx.http().post(`/drive/lectures/${lid}`).set(auth).expect(200);
+    const d2 = await ctx.http().post(`/drive/lectures/${lid}`).set(auth).expect(200);
+    expect(d2.body.url).toBe(d1.body.url);
+    const docId = decodeURIComponent(d1.body.url.split('/d/')[1].split('/')[0]);
+    const doc = ctx.google.drive.get(docId)!;
+    expect(doc.html).toContain('<li>OPEN, FETCH, CLOSE</li>');
+    expect(doc.name).toMatch(/Cursors$/);
+    const folderId = decodeURIComponent(f1.body.url.split('/folders/')[1]);
+    expect(doc.parentId).toBe(folderId);
+    // A file uploaded for this course goes into its folder.
+    await ctx
+      .http()
+      .post('/files/drive-session')
+      .set(auth)
+      .send({ attachmentId: uuidv7(), courseId: cid, name: 'slides.pdf', mime: 'application/pdf', size: 1000 })
+      .expect(200);
+    expect(ctx.google.calls).toContain(`upload:${folderId}`);
+    const st = await ctx.http().get('/drive').set(auth).expect(200);
+    expect(st.body).toMatchObject({ granted: true, courses: { [cid]: f1.body.url } });
+    expect(st.body.lectures[lid].url).toBe(d1.body.url);
+    // Someone else's course or lecture is not found.
+    const other = await ctx.signIn('drive2');
+    const oauth = { Authorization: `Bearer ${other.accessToken}` };
+    await IntegrationAccountModel.updateOne(
+      { userId: other.userId },
+      { $push: { scopes: 'https://www.googleapis.com/auth/drive.file' } },
+    );
+    await ctx.http().post(`/drive/courses/${cid}/folder`).set(oauth).expect(404);
+    await ctx.http().post(`/drive/lectures/${lid}`).set(oauth).expect(404);
+  });
+
   test('marks sync; course grade fields survive pushes from older app versions', async () => {
     const t = await ctx.signIn('grades1');
     const auth = { Authorization: `Bearer ${t.accessToken}` };

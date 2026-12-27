@@ -6,6 +6,7 @@ import { COURSE_PALETTE, WEEKDAY_SHORT, formatHHMM, parseHHMM, zonedDayAt, type 
 import { Chip, FieldRow, Gap, IconButton, Input, PillButton, Screen, Segmented, Sheet, SmallButton, T } from '@/components/ui';
 import { pickTime } from '@/components/pickers';
 import { finishCourse, nextColor, upsertCourse } from '@/features/actions';
+import { CourseDriveLink } from '@/features/DriveNotes';
 import { getRecord, save } from '@/lib/db/repo';
 import { syncNow } from '@/lib/sync/engine';
 import { useApp, useTz } from '@/lib/store';
@@ -107,6 +108,7 @@ export default function CourseEdit() {
           <ChevronRight size={16} color={c.faint} />
         </Pressable>
       ) : null}
+      {!isNew ? <CourseDriveLink courseId={id} /> : null}
       <Gap h={24} />
       <View style={{ gap: 12 }}>
         <Input placeholder="Short name (e.g. PL/SQL)" value={shortName} onChangeText={setShortName} maxLength={24} accessibilityLabel="Short name" big />

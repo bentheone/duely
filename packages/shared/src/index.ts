@@ -13,3 +13,4 @@ export * from './uuid';
 export * from './attendance';
 export * from './calendarScan';
 export * from './grades';
+export * from './drive';

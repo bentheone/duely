@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Alert, Linking, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { UpdateRow } from '@/components/UpdateRow';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,8 @@ import { pickTime } from '@/components/pickers';
 import { AlarmCheck, PermissionRows } from '@/features/Permissions';
 import { remindersLabel } from '@/features/fieldOptions';
 import { RemindersSheet } from '@/features/RemindersSheet';
-import { signOut } from '@/lib/auth';
+import { grantDriveScope, signOut } from '@/lib/auth';
+import { useDriveStatus, useRefreshDrive } from '@/lib/drive';
 import { choosePhoneFolder, fetchStorageInfo, mirrorAll, phoneFolderUri } from '@/lib/files';
 import { applyAlarms } from '@/lib/alarms';
 import { useApp, useSettings, useTz } from '@/lib/store';
@@ -36,6 +37,8 @@ export default function Settings() {
   const { c } = useTheme();
   const tz = useTz();
   const s = useSettings();
+  const driveStatus = useDriveStatus();
+  const refreshDrive = useRefreshDrive();
   const lec = s.lectures ?? DEFAULT_SETTINGS.lectures;
   const user = useApp((st) => st.user);
   const googleConnected = useApp((st) => st.googleConnected);
@@ -103,6 +106,20 @@ export default function Settings() {
           <T v="small" tone="danger">
             Enable “Allow delivery of PDF and ZIP files” in Cloudinary → Security.
           </T>
+        ) : null}
+        {toggle('Lecture notes in Drive', s.drive?.lectureNotes === true, async (v) => {
+          if (v && !driveStatus.data?.granted) {
+            const ok = await grantDriveScope().catch(() => false);
+            if (!ok) return;
+            void refreshDrive();
+          }
+          patch({ drive: { lectureNotes: v } });
+        })}
+        <T v="small" tone="muted">
+          Each lecture’s notes are saved as a Google Doc in Duely › semester › course when you close it. Duely only sees the files it makes in Drive.
+        </T>
+        {driveStatus.data?.rootUrl ? (
+          <FieldRow label="Duely folder in Drive" value="Open" onPress={() => void Linking.openURL(driveStatus.data!.rootUrl!)} />
         ) : null}
         <FieldRow
           label="Phone folder"
