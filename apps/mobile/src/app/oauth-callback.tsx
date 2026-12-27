@@ -4,7 +4,7 @@ import { Redirect, router } from 'expo-router';
 import { Gap, PillButton, Screen, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { completeWebScopeGrant, completeWebSignIn } from '@/lib/auth';
-import { takePendingWebAuth } from '@/lib/webAuth';
+import { takeDriveForStorage, takePendingWebAuth } from '@/lib/webAuth';
 import { routeAfterSignIn } from '@/features/afterSignIn';
 import { classifySignInError } from '@/features/signInErrors';
 import { useTheme } from '@/lib/theme';
@@ -40,10 +40,12 @@ export default function OAuthCallback() {
         if (pending.purpose === 'signin') {
           await routeAfterSignIn(await completeWebSignIn(code));
         } else {
+          const forStorage = takeDriveForStorage();
           const scopes = await completeWebScopeGrant(code);
           if (!scopes.some((s) => s.endsWith('/drive.file')))
             throw new Error('Google Drive access wasn’t granted.');
-          await api('/storage', { method: 'PUT', body: { provider: 'gdrive' } });
+          // Only Settings → Storage switches storage to Drive; allowing Drive for notes doesn't.
+          if (forStorage) await api('/storage', { method: 'PUT', body: { provider: 'gdrive' } });
           router.replace(pending.returnTo as never);
         }
       } catch (e) {
