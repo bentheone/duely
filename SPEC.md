@@ -238,6 +238,18 @@ converted by Drive, updated in place). The ids live server-side in `drivelinks` 
 `GET /drive` returns the links. `files/drive-session` takes an optional `courseId` to upload into the
 course folder. Files added to these folders from Drive itself stay invisible to Duely.
 
+### 9.2.2 AI connector (MCP, 1.6.0)
+`POST /mcp` is a stateless Streamable HTTP MCP server (JSON responses, no SSE) with read-only tools:
+`get_schedule`, `list_courses`, `list_assignments`, `list_exams`, `get_grades`, `get_transcript`,
+`search_notes`, `get_attendance`, all scoped to the token's user and in their time zone. Sign-in is
+OAuth 2.1 + PKCE (S256) with dynamic client registration (`POST /oauth/register`) and Client ID
+Metadata Documents; discovery at `/.well-known/oauth-authorization-server` and
+`/.well-known/oauth-protected-resource/mcp`. `/oauth/authorize` sends the browser to the web app's
+`/connect-ai` consent page (origin: `AI_CONNECT_ORIGIN`, else the first https `WEB_ORIGINS`), which
+calls `/oauth/approve` or `/oauth/deny` with the student's own session. AI tokens (`duely_ai_…`,
+1 h; refresh `duely_air_…`, 90 days, rotating, reuse ends the connection) are hashed, work on `/mcp`
+only, and `/ai/connections` lists and revokes them.
+
 ### 9.3 Phone folder & open-with
 - Settings → "Phone folder": user grants a directory once via Storage Access Framework (`FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync`) — suggest `Documents/Duely`. Mirror files to `{Semester}/{Course shortName}/{Assignment title}/{file}`.
 - "Open with…": get a `content://` URI (`FileSystem.getContentUriAsync`) and launch `ACTION_VIEW` via `expo-intent-launcher` with the MIME type and `FLAG_GRANT_READ_URI_PERMISSION`; fallback `expo-sharing`.

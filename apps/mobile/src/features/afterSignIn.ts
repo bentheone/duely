@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import type { AuthResponse } from '@/lib/auth';
 import { syncNow } from '@/lib/sync/engine';
 import { snapshot } from '@/lib/db/queries';
+import { takeAfterSignIn } from '@/lib/aiConnect';
 import { useApp } from '@/lib/store';
 
 /**
@@ -16,7 +17,8 @@ export async function routeAfterSignIn(auth: AuthResponse): Promise<void> {
     : hasCourses;
   if (returning) {
     useApp.getState().setOnboarded(true);
-    router.replace('/today');
+    // Web: back to the AI connection page that asked the student to sign in.
+    router.replace((takeAfterSignIn() ?? '/today') as never);
   } else {
     router.replace(auth.google.connected ? '/onboarding/calendars' : '/onboarding/courses');
   }

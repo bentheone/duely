@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { T } from '@/components/ui';
+import { notify } from '@/lib/dialog';
 import { openCourseFolder, useDriveStatus, useRefreshDrive } from '@/lib/drive';
 import { useApp } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -33,7 +34,7 @@ export function CourseDriveLink({ courseId }: { courseId: string }) {
           const url = await openCourseFolder(courseId, status.data);
           if (url) void refresh();
         } catch (e) {
-          Alert.alert('Drive folder', driveError(e));
+          notify('Drive folder', driveError(e));
         } finally {
           setBusy(false);
         }

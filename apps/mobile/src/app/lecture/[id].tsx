@@ -26,6 +26,7 @@ import { block, insertAfter, isEmptyDoc, outline, toggleType } from '@/features/
 import { addDocument, addPhoto, RecorderSheet } from '@/features/lecture/media';
 import { ShareSheet } from '@/features/ShareSheet';
 import { driveError } from '@/features/DriveNotes';
+import { ask, notify } from '@/lib/dialog';
 import { saveLectureToDrive, useDriveStatus, useRefreshDrive } from '@/lib/drive';
 import { createLecture } from '@/features/actions';
 import { snapshot, useCourses, useFiles, useLecture } from '@/lib/db/queries';
@@ -100,12 +101,10 @@ export default function LectureScreen() {
         const r = await saveLectureToDrive(id, drive.data);
         if (!r) return;
         void refreshDrive();
-        if (open) Alert.alert('Saved to Drive', 'Your notes are a Google Doc in this course’s Drive folder.', [
-          { text: 'OK' },
-          { text: 'Open', onPress: () => void Linking.openURL(r.url) },
-        ]);
+        if (open && (await ask('Saved to Drive', 'Your notes are a Google Doc in this course’s Drive folder. Open it now?', 'Open')))
+          void Linking.openURL(r.url);
       } catch (e) {
-        if (open) Alert.alert('Drive', driveError(e));
+        if (open) notify('Drive', driveError(e));
       }
     },
     [id, drive.data],
