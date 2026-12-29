@@ -100,6 +100,10 @@ export default function Settings() {
         />
       </Group>
 
+      <Group title="AI">
+        <FieldRow label="Connect your AI" value="Claude, ChatGPT" onPress={() => router.push('/ai-connect')} />
+      </Group>
+
       <Group title="Files">
         <FieldRow label="Storage" value={storageLabel} onPress={() => router.push('/settings-storage')} />
         {storage.data?.provider === 'cloudinary' && !storage.data.pdfDeliveryConfirmed ? (

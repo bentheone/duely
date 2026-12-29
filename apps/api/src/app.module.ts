@@ -1,5 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { DriveController } from './drive/drive.controller';
+import { AiConnectionsController, AiDiscoveryController, OAuthController } from './ai/ai.controller';
+import { McpController } from './ai/mcp.controller';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import mongoose from 'mongoose';
@@ -30,7 +32,9 @@ import { CommunityController } from './community/community.controller';
 import { config } from './config';
 
 /** Keep in step with package.json / the app version on every release. */
-export const API_VERSION = '1.5.1';
+import { API_VERSION } from './version';
+
+export { API_VERSION };
 
 @Controller('health')
 export class HealthController {
@@ -77,6 +81,10 @@ export const DB_READY = Symbol('DB_READY');
     ShareController,
     CommunityController,
     DriveController,
+    AiDiscoveryController,
+    OAuthController,
+    AiConnectionsController,
+    McpController,
   ],
   providers: [
     { provide: DB_READY, useFactory: () => connectMongo(config().mongoUri) },

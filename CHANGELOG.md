@@ -2,8 +2,16 @@
 
 Versions follow `major.minor.patch`: **minor** for new features, **patch** for fixes. Keep
 `apps/mobile/app.config.ts` (`version`), every `package.json`, and `API_VERSION` in
-`apps/api/src/app.module.ts` on the same number. Android build numbers (versionCode) increase
+`apps/api/src/version.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
+
+## 1.6.0
+- Connect your AI (Settings → AI): students add Duely to Claude or ChatGPT as a custom connector
+  with one address, sign in to Duely, and allow it. The AI can then answer from their schedule,
+  courses, assignments, exams, marks, transcript, lecture notes and attendance. It can only read
+- Settings shows the AI apps that are connected, with Disconnect (stops them right away)
+- Web and Mac app: alerts and "are you sure" questions for Drive notes and Disconnect now show in
+  the browser
 
 ## 1.5.1
 - Web and Mac app: allowing Google Drive for course notes no longer switches your file storage to
