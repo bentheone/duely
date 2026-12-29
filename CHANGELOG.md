@@ -5,6 +5,10 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/version.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
+## 1.6.1
+- Drive notes: tapping "Make a notes folder in Drive" right after opening a course no longer asks
+  Google for Drive again when Duely already has it
+
 ## 1.6.0
 - Connect your AI (Settings → AI): students add Duely to Claude or ChatGPT as a custom connector
   with one address, sign in to Duely, and allow it. The AI can then answer from their schedule,

@@ -1,2 +1,2 @@
 /** The API's version (keep in step with every package.json and apps/mobile/app.config.ts). */
-export const API_VERSION = '1.6.0';
+export const API_VERSION = '1.6.1';

@@ -43,11 +43,30 @@ describe('Drive notes on a course', () => {
       path === '/drive' ? status(true) : { url: 'https://drive.google.com/drive/folders/f1' },
     );
     await renderLink();
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/drive'));
     fireEvent.press(await screen.findByText('Make a notes folder in Drive'));
     await waitFor(() => expect(Linking.openURL).toHaveBeenCalledWith('https://drive.google.com/drive/folders/f1'));
     expect(mockGrant).not.toHaveBeenCalled();
     expect(mockSync).toHaveBeenCalled();
     expect(mockApi).toHaveBeenCalledWith('/drive/courses/net/folder', { method: 'POST' });
+  });
+
+  test('a tap before the status has loaded reads it first instead of asking Google', async () => {
+    let resolveStatus: (v: unknown) => void = () => undefined;
+    let calls = 0;
+    mockApi.mockImplementation((path: string) => {
+      if (path === '/drive') {
+        calls += 1;
+        // The screen's own query never answers; the tap's own read does.
+        return calls === 1 ? new Promise((r) => (resolveStatus = r)) : Promise.resolve(status(true));
+      }
+      return Promise.resolve({ url: 'https://drive.google.com/drive/folders/f2' });
+    });
+    await renderLink();
+    fireEvent.press(screen.getByText('Make a notes folder in Drive'));
+    await waitFor(() => expect(Linking.openURL).toHaveBeenCalledWith('https://drive.google.com/drive/folders/f2'));
+    expect(mockGrant).not.toHaveBeenCalled();
+    resolveStatus(status(true));
   });
 
   test('existing folder is labelled; no Drive access asks Google first, a no stops there', async () => {

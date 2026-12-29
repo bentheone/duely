@@ -23,9 +23,13 @@ export function useDriveStatus(enabled = true) {
   });
 }
 
-/** Asks Google for Drive access if Duely doesn't have it yet. False when the student said no. */
+/**
+ * Asks Google for Drive access if Duely doesn't have it yet. False when the student said no. When the
+ * status hasn't loaded yet (a quick tap), it is read first so Google isn't asked for nothing.
+ */
 async function ensureGranted(status: DriveStatus | undefined): Promise<boolean> {
-  if (status?.granted) return true;
+  const s = status ?? (await api<DriveStatus>('/drive').catch(() => undefined));
+  if (s?.granted) return true;
   return grantDriveScope();
 }
 
