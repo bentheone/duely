@@ -737,6 +737,8 @@ export interface AiConnectionDoc {
   createdAt: number;
   lastUsedAt: number | null;
   revokedAt: number | null;
+  /** The student let this AI add things. Missing (connected before 1.7.0) = off. */
+  canWrite?: boolean;
 }
 export const AiConnectionModel = model<AiConnectionDoc>(
   'AiConnection',
@@ -749,6 +751,38 @@ export const AiConnectionModel = model<AiConnectionDoc>(
       createdAt: Number,
       lastUsedAt: { type: Number, default: null },
       revokedAt: { type: Number, default: null },
+      canWrite: { type: Boolean, default: false },
+    },
+    { versionKey: false },
+  ),
+);
+
+/** A change an AI prepared and the student hasn't said yes to yet. Removed once saved. */
+export interface AiPendingChangeDoc {
+  _id: string; // sha256 of the code
+  userId: string;
+  connectionId: string;
+  table: 'assignments' | 'exams' | 'marks' | 'lectures';
+  /** The record to change; null = add a new one. */
+  recordId: string | null;
+  courseId: string;
+  fields: Record<string, unknown>;
+  summary: string;
+  expiresAt: number;
+}
+export const AiPendingChangeModel = model<AiPendingChangeDoc>(
+  'AiPendingChange',
+  new Schema<AiPendingChangeDoc>(
+    {
+      _id: String,
+      userId: String,
+      connectionId: { type: String, index: true },
+      table: String,
+      recordId: { type: String, default: null },
+      courseId: String,
+      fields: Schema.Types.Mixed,
+      summary: String,
+      expiresAt: Number,
     },
     { versionKey: false },
   ),

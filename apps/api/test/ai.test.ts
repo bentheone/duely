@@ -113,7 +113,8 @@ describe('AI connector', () => {
     const list = await rpc('tools/list');
     const names = list.result.tools.map((x: { name: string }) => x.name);
     expect(names).toEqual(expect.arrayContaining(['get_schedule', 'list_courses', 'list_assignments', 'list_exams', 'get_grades', 'get_transcript', 'search_notes', 'get_attendance']));
-    expect(list.result.tools.every((x: { annotations: { readOnlyHint: boolean } }) => x.annotations.readOnlyHint)).toBe(true);
+    // Only saving changes anything, so it is the one tool the AI app asks approval for.
+    expect(list.result.tools.filter((x: { annotations: { readOnlyHint: boolean } }) => !x.annotations.readOnlyHint).map((x: { name: string }) => x.name)).toEqual(['save_change']);
     const call = async (name: string, args: Record<string, unknown> = {}) => (await rpc('tools/call', { name, arguments: args })).result;
     const courses = await call('list_courses');
     expect(courses.structuredContent.courses[0]).toMatchObject({ name: 'PL/SQL', code: 'INSY 8311', credits: 4, type: 'major' });

@@ -33,12 +33,12 @@ import {
 
 /**
  * Read-only tools the student's AI can call (Duely MCP server). Everything is scoped to the signed-in
- * student; times are given in their own time zone.
+ * student; times are given in their own time zone. Changes are in writes.ts.
  */
-type Args = Record<string, unknown>;
-type Lean = Record<string, unknown> & { _id: string };
+export type Args = Record<string, unknown>;
+export type Lean = Record<string, unknown> & { _id: string };
 
-interface Ctx {
+export interface Ctx {
   userId: string;
   tz: string;
   activeSemesterId: string | null;
@@ -48,9 +48,9 @@ interface Ctx {
 }
 
 const DAY = 24 * 3600 * 1000;
-const live = (userId: string) => ({ userId, deletedAt: null });
+export const live = (userId: string) => ({ userId, deletedAt: null });
 
-async function context(userId: string): Promise<Ctx> {
+export async function context(userId: string): Promise<Ctx> {
   const [user, semesters, courses] = await Promise.all([
     UserModel.findById(userId).lean(),
     SemesterModel.find(live(userId)).lean(),
@@ -69,12 +69,12 @@ async function context(userId: string): Promise<Ctx> {
   };
 }
 
-function when(t: number | null | undefined, tz: string): string | null {
+export function when(t: number | null | undefined, tz: string): string | null {
   if (t == null) return null;
   return `${WEEKDAY_LONG[zonedParts(t, tz).weekday]} ${dayKey(t, tz)} ${formatHHMM(t, tz)}`;
 }
 
-const courseName = (ctx: Ctx, id: unknown) => {
+export const courseName = (ctx: Ctx, id: unknown) => {
   const c = ctx.courses.find((x) => x.id === id);
   return c ? (c.code ? `${c.shortName} (${c.code})` : c.shortName) : 'Unknown course';
 };
@@ -149,11 +149,11 @@ export interface ToolDef {
   name: string;
   title: string;
   description: string;
-  inputSchema: { type: 'object'; properties: Record<string, unknown>; additionalProperties: false };
+  inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
   run(ctx: Ctx, args: Args): Promise<unknown>;
 }
 
-const str = (description: string) => ({ type: 'string', description });
+export const str = (description: string) => ({ type: 'string', description });
 
 export const TOOLS: ToolDef[] = [
   {
@@ -245,6 +245,7 @@ export const TOOLS: ToolDef[] = [
       return {
         timeZone: ctx.tz,
         assignments: rows.map((x) => ({
+          id: x._id,
           title: x.title,
           course: courseName(ctx, x.courseId),
           due: when(x.dueAt as number | null, ctx.tz),
@@ -424,9 +425,3 @@ export const TOOLS: ToolDef[] = [
     },
   },
 ];
-
-export async function runTool(userId: string, name: string, args: Args): Promise<unknown> {
-  const tool = TOOLS.find((t) => t.name === name);
-  if (!tool) throw new Error(`Unknown tool: ${name}`);
-  return tool.run(await context(userId), args ?? {});
-}

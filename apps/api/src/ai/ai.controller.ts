@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { CurrentUser, Public, type AuthedUser } from '../common/http';
+import { z } from 'zod';
+import { CurrentUser, Public, ZodPipe, type AuthedUser } from '../common/http';
 import {
   apiBase,
   approve,
@@ -16,6 +17,7 @@ import {
   revokeConnection,
   revokeToken,
   sealAuthorize,
+  setCanWrite,
   token,
 } from './oauth';
 
@@ -114,12 +116,25 @@ export class OAuthController {
   }
 }
 
+const ConnectionPatch = z.object({ canWrite: z.boolean() });
+
 /** The student's connected AI apps (Settings → Connect your AI). */
 @Controller('ai/connections')
 export class AiConnectionsController {
   @Get()
   list(@CurrentUser() u: AuthedUser) {
     return listConnections(u.userId);
+  }
+
+  /** Let this AI add things (off until the student turns it on; an AI's own token can't call this). */
+  @Patch(':id')
+  async patch(
+    @CurrentUser() u: AuthedUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(ConnectionPatch)) body: z.infer<typeof ConnectionPatch>,
+  ) {
+    if (!(await setCanWrite(u.userId, id, body.canWrite))) throw new NotFoundException('Connection not found');
+    return { ok: true };
   }
 
   @Delete(':id')

@@ -105,7 +105,7 @@ export default function ConnectAi() {
         ))}
         <Gap h={12} />
         <T v="small" tone="muted">
-          It can only read. It can't add, change or delete anything in Duely. You can disconnect it any time in Settings → Connect your AI.
+          It can only read. It can't add or change anything unless you turn that on for it later in Settings → Connect your AI, where you can also disconnect it any time.
         </T>
       </Card>
       <Gap h={24} />

@@ -7,6 +7,7 @@ import { config, webOrigins } from '../config';
 import { randomToken, safeEqual, sha256 } from '../common/crypto';
 import {
   AiConnectionModel,
+  AiPendingChangeModel,
   AiTokenModel,
   OAuthClientModel,
   OAuthCodeModel,
@@ -19,6 +20,7 @@ import {
  * approves on Duely's own web app while signed in; the AI app only ever gets Duely tokens that work
  * on /mcp and nowhere else.
  */
+// Changes are not an OAuth scope: the student turns them on per AI in Duely (AiConnection.canWrite).
 export const AI_SCOPE = 'duely.read';
 export const AI_ACCESS_TTL_MS = 60 * 60 * 1000;
 export const AI_REFRESH_TTL_MS = 90 * 24 * 3600 * 1000;
@@ -261,6 +263,7 @@ export async function token(body: Record<string, unknown>) {
       createdAt: Date.now(),
       lastUsedAt: null,
       revokedAt: null,
+      canWrite: false,
     });
     return mint(conn);
   }
@@ -288,6 +291,7 @@ export async function token(body: Record<string, unknown>) {
 export async function revokeConnection(userId: string, connectionId: string): Promise<boolean> {
   const r = await AiConnectionModel.updateOne({ _id: connectionId, userId, revokedAt: null }, { $set: { revokedAt: Date.now() } });
   await AiTokenModel.deleteMany({ connectionId });
+  await AiPendingChangeModel.deleteMany({ connectionId });
   return r.modifiedCount > 0;
 }
 
@@ -297,7 +301,7 @@ export async function revokeToken(raw: string): Promise<void> {
 }
 
 /** The user behind an AI access token, or null. */
-export async function verifyAiToken(raw: string): Promise<{ userId: string; connectionId: string } | null> {
+export async function verifyAiToken(raw: string): Promise<{ userId: string; connectionId: string; canWrite: boolean } | null> {
   if (!raw.startsWith('duely_ai_')) return null;
   const row = await AiTokenModel.findOne({ _id: sha256(raw), kind: 'access' }).lean();
   if (!row || row.expiresAt < Date.now()) return null;
@@ -305,10 +309,17 @@ export async function verifyAiToken(raw: string): Promise<{ userId: string; conn
     { _id: row.connectionId, revokedAt: null },
     { $set: { lastUsedAt: Date.now() } },
   ).lean();
-  return conn ? { userId: row.userId, connectionId: conn._id } : null;
+  return conn ? { userId: row.userId, connectionId: conn._id, canWrite: conn.canWrite === true } : null;
 }
 
 export async function listConnections(userId: string) {
   const rows = await AiConnectionModel.find({ userId, revokedAt: null }).sort({ createdAt: -1 }).lean();
-  return rows.map((c) => ({ id: c._id, name: c.clientName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt }));
+  return rows.map((c) => ({ id: c._id, name: c.clientName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt, canWrite: c.canWrite === true }));
+}
+
+/** The student lets one AI app add things, or stops it (changes it prepared are dropped). */
+export async function setCanWrite(userId: string, connectionId: string, canWrite: boolean): Promise<boolean> {
+  const r = await AiConnectionModel.updateOne({ _id: connectionId, userId, revokedAt: null }, { $set: { canWrite } });
+  if (r.matchedCount && !canWrite) await AiPendingChangeModel.deleteMany({ connectionId });
+  return r.matchedCount > 0;
 }

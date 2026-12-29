@@ -50,6 +50,27 @@ describe('Connect your AI', () => {
     expect(alert).toHaveBeenCalled();
   });
 
+  test('Settings: adding is off until the student turns it on for that AI', async () => {
+    let fail = false;
+    mockApi.mockImplementation(async (path: string) => {
+      if (path === '/ai/connections') return [{ id: 'c1', name: 'Claude', createdAt: Date.UTC(2026, 11, 27), lastUsedAt: null, canWrite: false }];
+      if (fail) throw new Error('offline');
+      return { ok: true };
+    });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await wrap(<AiConnect />);
+    const sw = await screen.findByLabelText('Let Claude add things');
+    expect(sw.props.value).toBe(false);
+    fireEvent(sw, 'valueChange', true);
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/ai/connections/c1', { method: 'PATCH', body: { canWrite: true } }));
+    await waitFor(() => expect(screen.getByLabelText('Let Claude add things').props.value).toBe(true));
+    // The server can't be reached: the switch goes back and says so.
+    fail = true;
+    fireEvent(screen.getByLabelText('Let Claude add things'), 'valueChange', false);
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByLabelText('Let Claude add things').props.value).toBe(true));
+  });
+
   test('Consent: who is asking and what it can see; Allow sends the approval', async () => {
     mockParams = { request: 'sealed-req' };
     mockApi.mockImplementation(async (path: string) =>

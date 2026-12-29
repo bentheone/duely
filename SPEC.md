@@ -239,7 +239,7 @@ converted by Drive, updated in place). The ids live server-side in `drivelinks` 
 course folder. Files added to these folders from Drive itself stay invisible to Duely.
 
 ### 9.2.2 AI connector (MCP, 1.6.0)
-`POST /mcp` is a stateless Streamable HTTP MCP server (JSON responses, no SSE) with read-only tools:
+`POST /mcp` is a stateless Streamable HTTP MCP server (JSON responses, no SSE). Read tools:
 `get_schedule`, `list_courses`, `list_assignments`, `list_exams`, `get_grades`, `get_transcript`,
 `search_notes`, `get_attendance`, all scoped to the token's user and in their time zone. Sign-in is
 OAuth 2.1 + PKCE (S256) with dynamic client registration (`POST /oauth/register`) and Client ID
@@ -249,6 +249,20 @@ Metadata Documents; discovery at `/.well-known/oauth-authorization-server` and
 calls `/oauth/approve` or `/oauth/deny` with the student's own session. AI tokens (`duely_ai_…`,
 1 h; refresh `duely_air_…`, 90 days, rotating, reuse ends the connection) are hashed, work on `/mcp`
 only, and `/ai/connections` lists and revokes them.
+
+**Changes (1.7.0).** An AI can add an assignment, exam, mark or lecture notes, and mark an assignment
+done; it can't edit or delete anything else. Two safeguards:
+- *Off by default, per AI*: `AiConnection.canWrite`, turned on with the student's own session
+  (`PATCH /ai/connections/:id`). It is checked on both steps below; a new connection starts off.
+- *Asked every time*: `prepare_assignment`, `prepare_exam`, `prepare_mark`, `prepare_lecture_notes` and
+  `prepare_assignment_done` only check the change and return a summary and a code (single use, 30
+  minutes, kept hashed in `aipendingchanges`). `save_change` needs that code and the same summary, and
+  is the only tool not marked read-only, so Claude's or ChatGPT's approval box appears there with the
+  summary in it. Duely can't see that box: a student who picks "always allow" in the AI app relies on
+  the AI asking in the chat, as the server instructions tell it to.
+
+Saves go through `SyncService.push` (the one write path); marking done starts from the assignment as it
+is at that moment, because push replaces whole records.
 
 ### 9.3 Phone folder & open-with
 - Settings → "Phone folder": user grants a directory once via Storage Access Framework (`FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync`) — suggest `Documents/Duely`. Mirror files to `{Semester}/{Course shortName}/{Assignment title}/{file}`.

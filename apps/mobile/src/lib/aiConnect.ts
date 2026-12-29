@@ -12,6 +12,8 @@ export interface AiConnection {
   name: string;
   createdAt: number;
   lastUsedAt: number | null;
+  /** This AI may add things (asking first each time). Off until the student turns it on. */
+  canWrite?: boolean;
 }
 
 const KEY = ['ai-connections'] as const;
@@ -26,6 +28,21 @@ export function useDisconnectAi() {
   return async (id: string) => {
     await api(`/ai/connections/${id}`, { method: 'DELETE' });
     await qc.invalidateQueries({ queryKey: KEY });
+  };
+}
+
+export function useSetAiCanWrite() {
+  const qc = useQueryClient();
+  return async (id: string, canWrite: boolean) => {
+    const show = (v: boolean) =>
+      qc.setQueryData<AiConnection[]>(KEY, (rows) => rows?.map((x) => (x.id === id ? { ...x, canWrite: v } : x)));
+    show(canWrite);
+    try {
+      await api(`/ai/connections/${id}`, { method: 'PATCH', body: { canWrite } });
+    } catch (e) {
+      show(!canWrite);
+      throw e;
+    }
   };
 }
 

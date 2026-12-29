@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { formatShortDate } from '@duely/shared';
 import { Card, Gap, Screen, SmallButton, T } from '@/components/ui';
-import { MCP_URL, useAiConnections, useDisconnectAi } from '@/lib/aiConnect';
+import { MCP_URL, useAiConnections, useDisconnectAi, useSetAiCanWrite } from '@/lib/aiConnect';
 import { ask, notify } from '@/lib/dialog';
 import { useApp, useTz } from '@/lib/store';
+import { useTheme } from '@/lib/theme';
 
 /**
  * Settings → Connect your AI: the one address to paste into Claude or ChatGPT, short steps for each,
- * and the AI apps already connected (with Disconnect).
+ * and the AI apps already connected (with a switch to let each one add things, and Disconnect).
  */
 const STEPS: { app: string; steps: string[]; note?: string }[] = [
   {
@@ -35,17 +36,19 @@ const STEPS: { app: string; steps: string[]; note?: string }[] = [
 const ASK = ['What do I have tomorrow?', 'Which assignments are due this week?', 'What do I need in the PL/SQL final to get 17?', 'Summarise my notes on cursors.'];
 
 export default function AiConnect() {
+  const { c } = useTheme();
   const tz = useTz();
   const online = useApp((s) => s.online);
   const conns = useAiConnections();
   const disconnect = useDisconnectAi();
+  const setCanWrite = useSetAiCanWrite();
   const [copied, setCopied] = useState(false);
 
   return (
     <Screen back onRefresh={() => conns.refetch()}>
       <T v="display">Connect your AI</T>
       <Gap h={8} />
-      <T tone="muted">Ask Claude or ChatGPT about your classes, assignments, exams, marks and notes. It can only read your Duely, never change it.</T>
+      <T tone="muted">Ask Claude or ChatGPT about your classes, assignments, exams, marks and notes. It can only read your Duely, unless you let it add things below.</T>
       <Gap h={24} />
       <Card>
         <T v="meta" tone="muted">
@@ -101,21 +104,40 @@ export default function AiConnect() {
         <T tone="muted">No AI app is connected yet.</T>
       ) : (
         conns.data.map((x) => (
-          <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}>
-            <View style={{ flexShrink: 1 }}>
-              <T>{x.name}</T>
-              <T v="small" tone="muted">
-                Connected {formatShortDate(x.createdAt, tz)}
-                {x.lastUsedAt ? ` · last used ${formatShortDate(x.lastUsedAt, tz)}` : ''}
-              </T>
+          <View key={x.id} style={{ paddingVertical: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexShrink: 1 }}>
+                <T>{x.name}</T>
+                <T v="small" tone="muted">
+                  Connected {formatShortDate(x.createdAt, tz)}
+                  {x.lastUsedAt ? ` · last used ${formatShortDate(x.lastUsedAt, tz)}` : ''}
+                </T>
+              </View>
+              <SmallButton
+                title="Disconnect"
+                onPress={async () => {
+                  if (!(await ask(`Disconnect ${x.name}?`, 'It stops reading your Duely right away. You can connect it again later.', 'Disconnect', true))) return;
+                  await disconnect(x.id).catch(() => notify('Disconnect', "Duely couldn't reach the server. Try again."));
+                }}
+              />
             </View>
-            <SmallButton
-              title="Disconnect"
-              onPress={async () => {
-                if (!(await ask(`Disconnect ${x.name}?`, 'It stops reading your Duely right away. You can connect it again later.', 'Disconnect', true))) return;
-                await disconnect(x.id).catch(() => notify('Disconnect', "Duely couldn't reach the server. Try again."));
-              }}
-            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 12 }}>
+              <View style={{ flexShrink: 1 }}>
+                <T>Let {x.name} add things</T>
+                <T v="small" tone="muted">
+                  Assignments, exams, marks and lecture notes, and marking assignments done. It's told to ask you before each one. Don't pick "always allow" for "Save to Duely" in {x.name}.
+                </T>
+              </View>
+              <Switch
+                value={!!x.canWrite}
+                onValueChange={(v) => {
+                  void setCanWrite(x.id, v).catch(() => notify(`Let ${x.name} add things`, "Duely couldn't reach the server. Try again."));
+                }}
+                trackColor={{ true: c.text, false: c.surfaceButton }}
+                thumbColor={c.bg}
+                accessibilityLabel={`Let ${x.name} add things`}
+              />
+            </View>
           </View>
         ))
       )}

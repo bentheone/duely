@@ -5,6 +5,11 @@ Versions follow `major.minor.patch`: **minor** for new features, **patch** for f
 `apps/api/src/version.ts` on the same number. Android build numbers (versionCode) increase
 automatically with every EAS build.
 
+## 1.7.0
+- Connect your AI: Claude or ChatGPT can add assignments, exams, marks and lecture notes, and mark
+  assignments done. It's off until you turn on "Let … add things" for that AI in Settings → Connect
+  your AI, and the AI shows you each change and asks before saving it
+
 ## 1.6.1
 - Drive notes: tapping "Make a notes folder in Drive" right after opening a course no longer asks
   Google for Drive again when Duely already has it
