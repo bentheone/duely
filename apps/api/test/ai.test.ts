@@ -6,10 +6,14 @@ import { base, setup, teardown, type TestCtx } from './helpers';
 let ctx: TestCtx;
 beforeAll(async () => {
   process.env.AI_CONNECT_ORIGIN = 'https://web.duely.test';
+  // Each supertest request runs on a new port, so the API's own address is fixed here.
+  process.env.PUBLIC_API_URL = 'https://api.duely.test';
   ctx = await setup();
 });
 afterAll(async () => {
   await teardown(ctx);
+  delete process.env.PUBLIC_API_URL;
+  delete process.env.AI_CONNECT_ORIGIN;
 });
 
 const pkce = () => {
@@ -50,13 +54,13 @@ describe('AI connector', () => {
 
     // Discovery: /mcp without a token points to how to sign in.
     const un = await ctx.http().post('/mcp').send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }).expect(401);
-    expect(un.headers['www-authenticate']).toMatch(/resource_metadata="http:\/\/127\.0\.0\.1:\d+\/\.well-known\/oauth-protected-resource\/mcp"/);
+    expect(un.headers['www-authenticate']).toContain('resource_metadata="https://api.duely.test/.well-known/oauth-protected-resource/mcp"');
     // A Duely app token is not an AI token.
     await ctx.http().post('/mcp').set(auth).send({ jsonrpc: '2.0', id: 1, method: 'ping' }).expect(401);
     const pr = await ctx.http().get('/.well-known/oauth-protected-resource/mcp').expect(200);
-    const asBase = pr.body.authorization_servers[0];
+    expect(pr.body).toMatchObject({ resource: 'https://api.duely.test/mcp', authorization_servers: ['https://api.duely.test'] });
     const as = await ctx.http().get('/.well-known/oauth-authorization-server').expect(200);
-    expect(as.body).toMatchObject({ issuer: asBase, code_challenge_methods_supported: ['S256'] });
+    expect(as.body).toMatchObject({ issuer: 'https://api.duely.test', token_endpoint: 'https://api.duely.test/oauth/token', code_challenge_methods_supported: ['S256'] });
 
     // Registration.
     await ctx.http().post('/oauth/register').send({ client_name: 'Bad', redirect_uris: ['http://evil.example/cb'] }).expect(400);
